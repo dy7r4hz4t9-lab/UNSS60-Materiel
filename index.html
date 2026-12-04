@@ -1417,19 +1417,68 @@
 
     <!-- ==================== 3. ESPACE ADMINISTRATEUR ==================== -->
     <section id="view-admin" class="view-section">
-      <!-- Écran de verrouillage PIN (si activé) -->
-      <div id="admin-lock-screen" class="admin-lock-card" style="display: none;">
+      <!-- Écran de connexion Administrateur (E-mail + Mot de passe & 2FA) -->
+      <div id="admin-lock-screen" class="admin-lock-card" style="display: none; max-width: 450px;">
         <div class="lock-icon-circle">
           <svg class="icon" viewBox="0 0 24 24" style="width:26px;height:26px;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </div>
-        <h2 style="font-size: 1.35rem; margin-bottom: 6px;">Accès Administrateur protégé</h2>
-        <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 18px;">Saisissez le code PIN pour accéder à la gestion des prêts et de l'inventaire.</p>
-        <form id="form-admin-unlock">
-          <div class="form-group">
-            <input type="password" id="admin-pin-input" class="input-control" placeholder="Code PIN" style="text-align: center; font-size: 1.2rem; letter-spacing: 4px;" required />
+        <h2 style="font-size: 1.35rem; margin-bottom: 6px;">Connexion Administrateur</h2>
+        <p id="auth-step-subtitle" style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 18px;">
+          Connectez-vous avec votre compte administrateur Supabase.
+        </p>
+
+        <!-- Étape 1 : E-mail + Mot de passe -->
+        <form id="form-admin-login">
+          <div class="form-group" style="text-align: left;">
+            <label class="form-label" for="admin-login-email">Adresse e-mail administrateur</label>
+            <input type="email" id="admin-login-email" class="input-control" placeholder="admin@unss.org" required />
           </div>
-          <button type="submit" class="btn btn-primary" style="width: 100%;">Déverrouiller l'espace</button>
+          <div class="form-group" style="text-align: left;">
+            <label class="form-label" for="admin-login-password">Mot de passe</label>
+            <input type="password" id="admin-login-password" class="input-control" placeholder="••••••••••••" required />
+          </div>
+          <button type="submit" id="btn-admin-login-submit" class="btn btn-primary" style="width: 100%;">
+            Se connecter
+          </button>
         </form>
+
+        <!-- Étape 2 : Double authentification (2FA : Application 2FAS ou Code E-mail) -->
+        <div id="admin-2fa-step" style="display: none; text-align: left;">
+          <div style="display: flex; gap: 6px; margin-bottom: 16px; background: var(--bg-subtle); padding: 4px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+            <button type="button" id="btn-2fa-tab-totp" class="btn btn-primary btn-sm" style="flex: 1;">📱 Application (2FAS)</button>
+            <button type="button" id="btn-2fa-tab-email" class="btn btn-secondary btn-sm" style="flex: 1;">✉️ Code par E-mail</button>
+          </div>
+
+          <!-- Option A : Code TOTP (2FAS / Google Authenticator) -->
+          <form id="form-2fa-totp">
+            <div class="form-group">
+              <label class="form-label" for="admin-totp-code">Code à 6 chiffres de votre application 2FAS</label>
+              <input type="text" id="admin-totp-code" class="input-control" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" style="text-align: center; font-size: 1.35rem; letter-spacing: 6px; font-weight: 700;" required />
+            </div>
+            <button type="submit" id="btn-verify-totp" class="btn btn-primary" style="width: 100%;">Vérifier le code 2FAS</button>
+          </form>
+
+          <!-- Option B : Code OTP envoyé par E-mail -->
+          <div id="panel-2fa-email" style="display: none;">
+            <p style="font-size: 0.84rem; color: var(--text-muted); margin-bottom: 12px;">
+              Recevez un code temporaire à 6 chiffres sur <strong id="2fa-email-target"></strong> :
+            </p>
+            <button type="button" id="btn-send-email-otp" class="btn btn-secondary" style="width: 100%; margin-bottom: 14px;">
+              Envoyer le code par e-mail
+            </button>
+            <form id="form-2fa-email">
+              <div class="form-group">
+                <label class="form-label" for="admin-email-otp-code">Code reçu par e-mail</label>
+                <input type="text" id="admin-email-otp-code" class="input-control" inputmode="numeric" maxlength="8" placeholder="123456" style="text-align: center; font-size: 1.3rem; letter-spacing: 5px; font-weight: 700;" required />
+              </div>
+              <button type="submit" id="btn-verify-email-otp" class="btn btn-primary" style="width: 100%;">Valider le code e-mail</button>
+            </form>
+          </div>
+
+          <button type="button" id="btn-cancel-2fa" class="btn btn-secondary btn-sm" style="width: 100%; margin-top: 14px;">
+            ← Retour à la connexion
+          </button>
+        </div>
       </div>
 
       <!-- Contenu Administrateur déverrouillé -->
@@ -1437,15 +1486,14 @@
         <div class="section-header">
           <div>
             <h1 class="section-title">Espace Administrateur</h1>
-            <p class="section-subtitle">Pilotez le cycle complet des prêts, le scanner QR, la maintenance, les packs et vos statistiques.</p>
+            <p class="section-subtitle">Connecté en tant que <strong id="admin-user-email-badge">Administrateur</strong> • Gérez les prêts, le stock et la sécurité.</p>
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button id="btn-open-scanner" class="btn btn-primary btn-sm">
               📷 Scanner un QR Code
             </button>
-            <button id="btn-lock-admin" class="btn btn-secondary btn-sm" style="display: none;">
-              <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              Verrouiller l'admin
+            <button id="btn-logout-admin" class="btn btn-danger btn-sm">
+              Déconnexion
             </button>
           </div>
         </div>
@@ -1652,14 +1700,20 @@
 
             <div style="display: flex; flex-direction: column; gap: 20px;">
               <div class="panel-card">
-                <h3>Sécurité de l'Espace Administrateur</h3>
+                <h3>Double Authentification (2FA — Application 2FAS)</h3>
                 <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;">
-                  Définissez un code PIN pour verrouiller l'accès à l'administration. Laissez vide pour désactiver le verrouillage.
+                  Associez votre application <strong>2FAS</strong> (ou Google Authenticator) pour protéger votre compte administrateur par un code temporaire à 6 chiffres.
                 </p>
-                <form id="form-pin-settings" style="display: flex; gap: 10px; align-items: center;">
-                  <input type="text" id="set-admin-pin" class="input-control" placeholder="Ex : 1234 (vide = désactivé)" style="max-width: 240px;" />
-                  <button type="submit" class="btn btn-primary">Appliquer le PIN</button>
-                </form>
+                <div id="mfa-status-box" style="margin-bottom: 12px;"></div>
+                <div id="mfa-enroll-area" style="display: none; background: var(--bg-subtle); border: 1px solid var(--border); padding: 14px; border-radius: var(--radius-md); margin-top: 10px;">
+                  <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 8px;">1. Scannez ce QR Code avec l'application 2FAS :</div>
+                  <div id="mfa-qr-container" style="background: #fff; padding: 10px; display: inline-block; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 10px;"></div>
+                  <div style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 10px;">Clé secrète manuelle : <code id="mfa-secret-text" style="user-select: all;"></code></div>
+                  <form id="form-mfa-confirm-enroll" style="display: flex; gap: 8px; align-items: center;">
+                    <input type="text" id="mfa-enroll-code" class="input-control" inputmode="numeric" maxlength="6" placeholder="Code 6 chiffres" style="max-width: 160px; text-align: center; font-weight: 700;" required />
+                    <button type="submit" class="btn btn-success btn-sm">Activer 2FAS</button>
+                  </form>
+                </div>
               </div>
 
               <div class="panel-card">
@@ -2095,10 +2149,10 @@
     const STORAGE_KEY_RES = 'unss60_local_reservations_v3';
     const STORAGE_KEY_MAINT = 'unss60_local_maintenances_v3';
     const STORAGE_KEY_PACKS = 'unss60_local_packs_v3';
-    const STORAGE_KEY_SETTINGS = 'unss60_local_settings_v3';
-    const STORAGE_KEY_CART = 'unss60_local_cart_v3';
-
-    let isAdminUnlocked = false;
+    let currentAdminUser = null;
+    let pendingMfaFactorId = null;
+    let pendingLoginEmail = '';
+    let pendingEnrollFactorId = null;
     let calendarViewMode = 'month'; // 'month' | 'gantt'
     let checkoutSignatureData = '';
     let scannerStream = null;
@@ -2840,318 +2894,318 @@
                     ${hasStock ? '' : 'disabled'}
                     aria-label="Quantité souhaitée"
                   />
-                  <button type="button" class="stepper-btn" ${hasStock ? '' : 'disabled'} onclick="stepCardQty('${item.id}', 1, ${availQty})" aria-label="Augmenter">+</button>
-                </div>
-                <button class="btn ${inCart ? 'btn-success' : 'btn-primary'}" ${hasStock ? '' : 'disabled'} onclick="addToCart('${item.id}')">
-                  ${!hasStock ? 'Indisponible' : (inCart ? 'Mettre à jour' : '+ Ajouter')}
-                </button>
-              </div>
-            </div>
-          </article>
-        `;
-      }).join('');
+      document.getElementById('admin-pending-badge').style.display = pendingCount > 0 ? 'inline-block' : 'none';
+      if (pendingCount > 0) document.getElementById('admin-pending-badge').textContent = pendingCount;
     }
 
-    window.addToCart = function(materielId) {
-      const item = materielList.find(m => m.id === materielId);
-      if (!item) return;
+    // =========================================================================
+    // AUTHENTIFICATION SUPABASE (E-MAIL + MOT DE PASSE + 2FA TOTP / E-MAIL)
+    // =========================================================================
+    async function checkAdminAuthState() {
+      const lockScreen = document.getElementById('admin-lock-screen');
+      const content = document.getElementById('admin-content-wrapper');
+      const emailBadge = document.getElementById('admin-user-email-badge');
 
-      const period = getActiveCatalogPeriod();
-      const maxAllowed = period.active
-        ? getAvailableStockForPeriod(item.id, period.start, period.end, period.slot)
-        : item.quantite;
-
-      if (maxAllowed <= 0) {
-        showToast('Cet équipement est indisponible sur le créneau sélectionné.', 'error');
+      if (!supabaseClient) {
+        lockScreen.style.display = 'none';
+        content.style.display = 'block';
         return;
       }
 
-      const qtyInput = document.getElementById(`card-qty-${materielId}`);
-      const qty = parseInt(qtyInput ? qtyInput.value : '1', 10);
-
-      if (isNaN(qty) || qty < 1 || qty > maxAllowed) {
-        showToast(`Quantité invalide (entre 1 et ${maxAllowed}).`, 'error');
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (!session) {
+        currentAdminUser = null;
+        lockScreen.style.display = 'block';
+        content.style.display = 'none';
+        resetLoginScreenToStep1();
         return;
       }
 
-      const existing = cartItems.find(c => c.materiel_id === materielId);
-      if (existing) {
-        existing.quantite = qty;
-        showToast(`Quantité mise à jour : ${item.nom} (x${qty}).`, 'info', 2500);
-      } else {
-        cartItems.push({ materiel_id: materielId, quantite: qty });
-        showToast(`Ajouté au panier : ${item.nom} (x${qty}).`, 'success', 2500);
-      }
-
-      saveToStorage();
-      renderCatalog();
-      updateCartUI();
-    };
-
-    window.updateCartItemQty = function(materielId, newQtyStr) {
-      const item = materielList.find(m => m.id === materielId);
-      const entry = cartItems.find(c => c.materiel_id === materielId);
-      if (!item || !entry) return;
-
-      const period = getActiveCatalogPeriod();
-      const maxAllowed = period.active
-        ? getAvailableStockForPeriod(item.id, period.start, period.end, period.slot)
-        : item.quantite;
-
-      const qty = parseInt(newQtyStr, 10);
-      if (isNaN(qty) || qty < 1) {
-        removeFromCart(materielId);
-        return;
-      }
-      entry.quantite = Math.min(qty, maxAllowed);
-      saveToStorage();
-      renderCatalog();
-      updateCartUI();
-    };
-
-    window.removeFromCart = function(materielId) {
-      cartItems = cartItems.filter(c => c.materiel_id !== materielId);
-      saveToStorage();
-      renderCatalog();
-      updateCartUI();
-    };
-
-    function updateCartUI() {
-      const count = cartItems.length;
-      document.getElementById('header-cart-count').textContent = count;
-      document.getElementById('floating-cart-count').textContent = count;
-
-      const floatingBtn = document.getElementById('btn-floating-cart');
-      const isCatalogActive = document.getElementById('view-catalog').classList.contains('active');
-      floatingBtn.style.display = (count > 0 && isCatalogActive) ? 'flex' : 'none';
-
-      renderCartModalList();
-    }
-
-    function renderCartModalList() {
-      const container = document.getElementById('cart-items-container');
-      const formFields = document.getElementById('cart-form-fields');
-      const submitBtn = document.getElementById('btn-submit-cart');
-      const clearBtn = document.getElementById('btn-clear-cart');
-      const period = getActiveCatalogPeriod();
-
-      if (cartItems.length === 0) {
-        container.innerHTML = `
-          <div style="padding: 24px; text-align: center; color: var(--text-muted); background: var(--bg-subtle);">
-            Votre panier est vide. Sélectionnez des équipements dans le catalogue pour composer votre demande.
-          </div>
-        `;
-        formFields.style.display = 'none';
-        submitBtn.disabled = true;
-        clearBtn.style.display = 'none';
-        return;
-      }
-
-      formFields.style.display = 'block';
-      submitBtn.disabled = false;
-      clearBtn.style.display = 'inline-flex';
-
-      container.innerHTML = cartItems.map(ci => {
-        const mat = materielList.find(m => m.id === ci.materiel_id);
-        if (!mat) return '';
-        const maxAllowed = period.active
-          ? getAvailableStockForPeriod(mat.id, period.start, period.end, period.slot)
-          : mat.quantite;
-        const maxLabel = period.active
-          ? `Dispo sur le créneau : ${maxAllowed} (total : ${mat.quantite})`
-          : `Stock max : ${mat.quantite}`;
-
-        return `
-          <div class="cart-item-row">
-            <div class="cart-item-info">
-              <div class="cart-item-name">${escapeHtml(mat.nom)}</div>
-              <div class="cart-item-meta">${escapeHtml(mat.categorie)} • ${maxLabel}</div>
-            </div>
-            <div class="cart-item-controls">
-              <label style="font-size:0.8rem; color:var(--text-muted);">Qté :</label>
-              <input
-                type="number"
-                class="cart-qty-input"
-                min="1"
-                max="${maxAllowed}"
-                value="${ci.quantite}"
-                onchange="updateCartItemQty('${mat.id}', this.value)"
-              />
-              <button type="button" class="btn btn-danger btn-sm" onclick="removeFromCart('${mat.id}')" title="Retirer">
-                ✕
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function getUniqueBorrowers() {
-      const map = new Map();
-      for (const r of reservationsList) {
-        const key = (r.email_demandeur || r.nom_demandeur).toLowerCase().trim();
-        if (!map.has(key)) {
-          map.set(key, {
-            nom: r.nom_demandeur,
-            email: r.email_demandeur,
-            etablissement: r.etablissement,
-            total: 0,
-            active: 0,
-            overdue: 0
-          });
-        }
-        const entry = map.get(key);
-        entry.total += 1;
-        if (r.statut === 'validee' || r.statut === 'en_cours') entry.active += 1;
-        if (isReservationOverdue(r)) entry.overdue += 1;
-      }
-      return Array.from(map.values()).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
-    }
-
-    function openCartModal() {
-      const today = toIsoDate(new Date());
-      const debutInput = document.getElementById('res-debut');
-      const finInput = document.getElementById('res-fin');
-      debutInput.min = today;
-      finInput.min = today;
-
-      const period = getActiveCatalogPeriod();
-      if (period.active) {
-        debutInput.value = period.start;
-        finInput.value = period.end;
-      }
-      document.getElementById('res-creneau').value = period.slot || 'journee';
-      document.getElementById('res-recurrence').value = '1';
-
-      const borrowers = getUniqueBorrowers();
-      const bar = document.getElementById('known-borrowers-bar');
-      const sel = document.getElementById('select-known-borrower');
-      const isKiosk = document.body.classList.contains('kiosk-mode');
-      if (borrowers.length > 0 && !isKiosk) {
-        bar.style.display = 'block';
-        sel.innerHTML = '<option value="">-- Nouvel emprunteur --</option>' +
-          borrowers.map((b, idx) => `<option value="${idx}">${escapeHtml(b.nom)} — ${escapeHtml(b.etablissement)}</option>`).join('');
-      } else {
-        bar.style.display = 'none';
-      }
-
-      renderCartModalList();
-      openModal('modal-cart');
-    }
-
-    document.getElementById('select-known-borrower').addEventListener('change', (e) => {
-      const idx = e.target.value;
-      if (idx === '') return;
-      const b = getUniqueBorrowers()[parseInt(idx, 10)];
-      if (b) {
-        document.getElementById('res-nom').value = b.nom;
-        document.getElementById('res-email').value = b.email;
-        document.getElementById('res-etablissement').value = b.etablissement;
-      }
-    });
-
-    document.getElementById('btn-header-cart').addEventListener('click', openCartModal);
-    document.getElementById('btn-floating-cart').addEventListener('click', openCartModal);
-
-    document.getElementById('btn-clear-cart').addEventListener('click', () => {
-      cartItems = [];
-      saveToStorage();
-      renderCatalog();
-      updateCartUI();
-      showToast('Panier vidé.', 'info');
-    });
-
-    document.getElementById('form-reserve-cart').addEventListener('submit', async (e) => {
-      e.preventDefault();
-
-      if (cartItems.length === 0) {
-        showToast('Votre panier est vide.', 'error');
-        return;
-      }
-
-      const nom = document.getElementById('res-nom').value.trim();
-      const email = document.getElementById('res-email').value.trim();
-      const etablissement = document.getElementById('res-etablissement').value.trim();
-      const dateDebut = document.getElementById('res-debut').value;
-      const dateFin = document.getElementById('res-fin').value;
-      const creneau = document.getElementById('res-creneau').value || 'journee';
-      const recurrence = parseInt(document.getElementById('res-recurrence').value || '1', 10);
-      const motif = document.getElementById('res-motif').value.trim();
-
-      if (dateFin < dateDebut) {
-        showToast('La date de fin doit être postérieure ou égale à la date de début.', 'error');
-        return;
-      }
-
-      for (const ci of cartItems) {
-        const mat = materielList.find(m => m.id === ci.materiel_id);
-        if (!mat || ci.quantite < 1 || ci.quantite > mat.quantite) {
-          showToast(`Quantité invalide pour ${mat ? mat.nom : 'un équipement'}.`, 'error');
+      // Vérifier si l'utilisateur a activé la 2FA (TOTP) et doit valider le niveau aal2
+      const { data: aalData } = await supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aalData && aalData.nextLevel === 'aal2' && aalData.currentLevel !== 'aal2') {
+        const { data: factorsData } = await supabaseClient.auth.mfa.listFactors();
+        const totpFactor = factorsData && factorsData.totp ? factorsData.totp.find(f => f.status === 'verified') : null;
+        if (totpFactor) {
+          pendingMfaFactorId = totpFactor.id;
+          pendingLoginEmail = session.user.email || '';
+          show2faStep(pendingLoginEmail, true);
+          lockScreen.style.display = 'block';
+          content.style.display = 'none';
           return;
         }
       }
 
-      const submitBtn = document.getElementById('btn-submit-cart');
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Envoi en cours...';
+      currentAdminUser = session.user;
+      emailBadge.textContent = currentAdminUser.email || 'Administrateur';
+      lockScreen.style.display = 'none';
+      content.style.display = 'block';
+      refreshMfaSettingsUI();
+    }
+
+    function resetLoginScreenToStep1() {
+      document.getElementById('form-admin-login').style.display = 'block';
+      document.getElementById('admin-2fa-step').style.display = 'none';
+      document.getElementById('auth-step-subtitle').textContent = 'Connectez-vous avec votre compte administrateur Supabase.';
+      pendingMfaFactorId = null;
+    }
+
+    function show2faStep(email, hasTotpFactor) {
+      document.getElementById('form-admin-login').style.display = 'none';
+      document.getElementById('admin-2fa-step').style.display = 'block';
+      document.getElementById('2fa-email-target').textContent = email;
+      document.getElementById('auth-step-subtitle').textContent = 'Vérification en deux étapes requise pour sécuriser l\'accès.';
+
+      const tabTotp = document.getElementById('btn-2fa-tab-totp');
+      const tabEmail = document.getElementById('btn-2fa-tab-email');
+      if (hasTotpFactor) {
+        tabTotp.style.display = 'inline-flex';
+        switch2faTab('totp');
+      } else {
+        tabTotp.style.display = 'none';
+        switch2faTab('email');
+      }
+    }
+
+    function switch2faTab(mode) {
+      const isTotp = mode === 'totp';
+      document.getElementById('btn-2fa-tab-totp').className = isTotp ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm';
+      document.getElementById('btn-2fa-tab-email').className = !isTotp ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm';
+      document.getElementById('form-2fa-totp').style.display = isTotp ? 'block' : 'none';
+      document.getElementById('panel-2fa-email').style.display = !isTotp ? 'block' : 'none';
+    }
+
+    document.getElementById('btn-2fa-tab-totp').addEventListener('click', () => switch2faTab('totp'));
+    document.getElementById('btn-2fa-tab-email').addEventListener('click', () => switch2faTab('email'));
+
+    document.getElementById('btn-cancel-2fa').addEventListener('click', async () => {
+      if (supabaseClient) await supabaseClient.auth.signOut();
+      resetLoginScreenToStep1();
+    });
+
+    // Étape 1 : Connexion E-mail + Mot de passe
+    document.getElementById('form-admin-login').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!supabaseClient) return;
+
+      const email = document.getElementById('admin-login-email').value.trim();
+      const password = document.getElementById('admin-login-password').value;
+      const btn = document.getElementById('btn-admin-login-submit');
+      btn.disabled = true;
+      btn.textContent = 'Vérification...';
 
       try {
-        const baseStart = new Date(dateDebut + 'T00:00:00');
-        const baseEnd = new Date(dateFin + 'T00:00:00');
-        const newEntries = [];
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) throw error;
 
-        for (let w = 0; w < recurrence; w++) {
-          const occStart = addDaysIso(baseStart, w * 7);
-          const occEnd = addDaysIso(baseEnd, w * 7);
-          newEntries.push({
-            id: generateId('res'),
-            articles: cartItems.map(ci => ({
-              materiel_id: ci.materiel_id,
-              quantite_demandee: ci.quantite
-            })),
-            nom_demandeur: nom,
-            email_demandeur: email,
-            etablissement: etablissement,
-            date_debut: occStart,
-            date_fin: occEnd,
-            creneau: creneau,
-            motif: recurrence > 1 ? `${motif} (Semaine ${w + 1}/${recurrence})`.trim() : motif,
-            statut: 'en_attente',
-            signature_data: '',
-            created_at: new Date().toISOString()
-          });
-        }
+        pendingLoginEmail = email;
+        document.getElementById('admin-login-password').value = '';
 
-        await dbInsertReservations(newEntries);
-        reservationsList.unshift(...newEntries);
+        // Vérifier si un facteur TOTP (2FAS) est actif sur ce compte
+        const { data: factorsData } = await supabaseClient.auth.mfa.listFactors();
+        const totpFactor = factorsData && factorsData.totp ? factorsData.totp.find(f => f.status === 'verified') : null;
 
-        cartItems = [];
-        document.getElementById('form-reserve-cart').reset();
-        saveToStorage();
-        closeModal('modal-cart');
-
-        if (document.body.classList.contains('kiosk-mode')) {
-          document.getElementById('catalog-date-start').value = '';
-          document.getElementById('catalog-date-end').value = '';
-          handleCatalogDateChange();
-          showToast('Demande enregistrée ! Merci, la borne est prête pour le suivant.', 'success', 5000);
+        if (totpFactor) {
+          pendingMfaFactorId = totpFactor.id;
+          show2faStep(email, true);
+          showToast('Saisissez le code de votre application 2FAS (ou demandez un code par e-mail).', 'info');
         } else {
-          showToast(recurrence > 1 ? `${recurrence} demandes récurrentes enregistrées !` : 'Votre demande de réservation groupée a bien été enregistrée !', 'success');
+          await checkAdminAuthState();
+          showToast('Connexion administrateur réussie.', 'success');
         }
-        refreshAllViews();
       } catch (err) {
-        showToast('Erreur lors de l\'enregistrement : ' + err.message, 'error');
+        showToast('Échec de connexion : ' + err.message, 'error');
       } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Envoyer la demande groupée';
+        btn.disabled = false;
+        btn.textContent = 'Se connecter';
       }
     });
 
-    document.getElementById('btn-lock-admin').addEventListener('click', () => {
-      isAdminUnlocked = false;
-      checkAdminLockState();
-      showToast('Espace administrateur verrouillé.', 'info', 2500);
+    // Étape 2A : Vérification code TOTP (2FAS)
+    document.getElementById('form-2fa-totp').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!supabaseClient || !pendingMfaFactorId) return;
+
+      const code = document.getElementById('admin-totp-code').value.trim();
+      const btn = document.getElementById('btn-verify-totp');
+      btn.disabled = true;
+      btn.textContent = 'Validation...';
+
+      try {
+        const { data: challengeData, error: chErr } = await supabaseClient.auth.mfa.challenge({ factorId: pendingMfaFactorId });
+        if (chErr) throw chErr;
+
+        const { error: verErr } = await supabaseClient.auth.mfa.verify({
+          factorId: pendingMfaFactorId,
+          challengeId: challengeData.id,
+          code
+        });
+        if (verErr) throw verErr;
+
+        document.getElementById('admin-totp-code').value = '';
+        await checkAdminAuthState();
+        showToast('Double authentification 2FAS validée !', 'success');
+      } catch (err) {
+        showToast('Code 2FAS invalide : ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Vérifier le code 2FAS';
+      }
     });
+
+    // Étape 2B : Envoi & Vérification code OTP par e-mail
+    document.getElementById('btn-send-email-otp').addEventListener('click', async () => {
+      if (!supabaseClient || !pendingLoginEmail) return;
+      const btn = document.getElementById('btn-send-email-otp');
+      btn.disabled = true;
+      btn.textContent = 'Envoi en cours...';
+
+      try {
+        // Déconnexion de la session partielle aal1 pour permettre la validation complète par OTP e-mail
+        await supabaseClient.auth.signOut();
+        const { error } = await supabaseClient.auth.signInWithOtp({
+          email: pendingLoginEmail,
+          options: { shouldCreateUser: false }
+        });
+        if (error) throw error;
+        showToast(`Code envoyé par e-mail à ${pendingLoginEmail}.`, 'success');
+      } catch (err) {
+        showToast('Erreur envoi e-mail : ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Renvoyer le code par e-mail';
+      }
+    });
+
+    document.getElementById('form-2fa-email').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!supabaseClient || !pendingLoginEmail) return;
+
+      const token = document.getElementById('admin-email-otp-code').value.trim();
+      const btn = document.getElementById('btn-verify-email-otp');
+      btn.disabled = true;
+      btn.textContent = 'Validation...';
+
+      try {
+        const { error } = await supabaseClient.auth.verifyOtp({
+          email: pendingLoginEmail,
+          token,
+          type: 'email'
+        });
+        if (error) throw error;
+
+        document.getElementById('admin-email-otp-code').value = '';
+        await checkAdminAuthState();
+        showToast('Code e-mail validé, bienvenue !', 'success');
+      } catch (err) {
+        showToast('Code e-mail invalide ou expiré : ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Valider le code e-mail';
+      }
+    });
+
+    document.getElementById('btn-logout-admin').addEventListener('click', async () => {
+      if (supabaseClient) await supabaseClient.auth.signOut();
+      currentAdminUser = null;
+      await checkAdminAuthState();
+      showToast('Vous êtes déconnecté.', 'info', 2500);
+    });
+
+    // Gestion de l'enrôlement 2FA (2FAS / TOTP) dans l'onglet Paramètres
+    async function refreshMfaSettingsUI() {
+      const box = document.getElementById('mfa-status-box');
+      const enrollArea = document.getElementById('mfa-enroll-area');
+      if (!supabaseClient || !currentAdminUser) {
+        box.innerHTML = '<span style="color:var(--text-muted); font-size:0.84rem;">Connectez-vous via Supabase pour gérer la 2FA.</span>';
+        return;
+      }
+
+      const { data } = await supabaseClient.auth.mfa.listFactors();
+      const verifiedTotp = data && data.totp ? data.totp.find(f => f.status === 'verified') : null;
+
+      if (verifiedTotp) {
+        enrollArea.style.display = 'none';
+        box.innerHTML = `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--success-bg); border:1px solid var(--success-border); padding:10px 12px; border-radius:8px;">
+            <span style="color:var(--success); font-weight:700; font-size:0.86rem;">✅ Application 2FAS activée sur votre compte</span>
+            <button type="button" class="btn btn-danger btn-sm" onclick="unenrollTotpFactor('${verifiedTotp.id}')">Désactiver 2FAS</button>
+          </div>
+        `;
+      } else {
+        box.innerHTML = `
+          <button type="button" class="btn btn-primary btn-sm" onclick="startEnrollTotp()">
+            + Configurer l'application 2FAS (QR Code)
+          </button>
+        `;
+      }
+    }
+
+    window.startEnrollTotp = async function() {
+      if (!supabaseClient) return;
+      try {
+        // Nettoyer d'éventuels facteurs non vérifiés précédents
+        const { data: existing } = await supabaseClient.auth.mfa.listFactors();
+        if (existing && existing.all) {
+          for (const f of existing.all) {
+            if (f.status !== 'verified') await supabaseClient.auth.mfa.unenroll({ factorId: f.id });
+          }
+        }
+
+        const { data, error } = await supabaseClient.auth.mfa.enroll({
+          factorType: 'totp',
+          friendlyName: '2FAS UNSS60'
+        });
+        if (error) throw error;
+
+        pendingEnrollFactorId = data.id;
+        document.getElementById('mfa-secret-text').textContent = data.totp.secret;
+        const qrContainer = document.getElementById('mfa-qr-container');
+        qrContainer.innerHTML = '';
+        if (window.QRCode) {
+          new QRCode(qrContainer, { text: data.totp.uri, width: 150, height: 150 });
+        }
+        document.getElementById('mfa-enroll-area').style.display = 'block';
+      } catch (err) {
+        showToast('Erreur initialisation 2FAS : ' + err.message, 'error');
+      }
+    };
+
+    document.getElementById('form-mfa-confirm-enroll').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!supabaseClient || !pendingEnrollFactorId) return;
+      const code = document.getElementById('mfa-enroll-code').value.trim();
+      try {
+        const { data: chData, error: chErr } = await supabaseClient.auth.mfa.challenge({ factorId: pendingEnrollFactorId });
+        if (chErr) throw chErr;
+        const { error: verErr } = await supabaseClient.auth.mfa.verify({
+          factorId: pendingEnrollFactorId,
+          challengeId: chData.id,
+          code
+        });
+        if (verErr) throw verErr;
+
+        document.getElementById('mfa-enroll-code').value = '';
+        document.getElementById('mfa-enroll-area').style.display = 'none';
+        pendingEnrollFactorId = null;
+        await refreshMfaSettingsUI();
+        showToast('Application 2FAS activée avec succès !', 'success');
+      } catch (err) {
+        showToast('Code incorrect : ' + err.message, 'error');
+      }
+    });
+
+    window.unenrollTotpFactor = async function(factorId) {
+      if (!supabaseClient) return;
+      try {
+        const { error } = await supabaseClient.auth.mfa.unenroll({ factorId });
+        if (error) throw error;
+        await refreshMfaSettingsUI();
+        showToast('Double authentification 2FAS désactivée.', 'info');
+      } catch (err) {
+        showToast('Erreur : ' + err.message, 'error');
+      }
+    };
 
     function renderAdminKPIs() {
       const pending = reservationsList.filter(r => r.statut === 'en_attente').length;
@@ -4508,7 +4562,6 @@
       document.getElementById('set-org-name').value = orgSettings.orgName || '';
       document.getElementById('set-org-address').value = orgSettings.orgAddress || '';
       document.getElementById('set-org-terms').value = orgSettings.orgTerms || '';
-      document.getElementById('set-admin-pin').value = orgSettings.adminPin || '';
 
       const wrap = document.getElementById('set-logo-preview-wrap');
       const img = document.getElementById('set-logo-preview');
@@ -4551,20 +4604,6 @@
         showToast('Logo supprimé.', 'info');
       } catch (err) {
         showToast('Erreur : ' + err.message, 'error');
-      }
-    });
-
-    document.getElementById('form-pin-settings').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      orgSettings.adminPin = document.getElementById('set-admin-pin').value.trim();
-      if (!orgSettings.adminPin) isAdminUnlocked = true;
-      try {
-        await dbSaveSettings();
-        saveToStorage();
-        checkAdminLockState();
-        showToast(orgSettings.adminPin ? 'Code PIN administrateur enregistré.' : 'Verrouillage PIN désactivé.', 'success');
-      } catch (err) {
-        showToast('Erreur PIN : ' + err.message, 'error');
       }
     });
 
@@ -4621,7 +4660,7 @@
     function switchMainView(viewName) {
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === viewName));
       document.querySelectorAll('.view-section').forEach(s => s.classList.toggle('active', s.id === `view-${viewName}`));
-      if (viewName === 'admin') checkAdminLockState();
+      if (viewName === 'admin') checkAdminAuthState();
       if (viewName === 'my-reservations') renderMyReservations();
       updateCartUI();
     }
