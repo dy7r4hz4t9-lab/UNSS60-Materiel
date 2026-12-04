@@ -877,6 +877,27 @@
 
             <div style="display: flex; flex-direction: column; gap: 20px;">
               <div class="panel-card">
+                <h3>Double Authentification (2FA / 2FAS)</h3>
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;">
+                  Associez votre application d'authentification (2FAS, Google Authenticator...) à votre compte administrateur.
+                </p>
+                <div id="mfa-status-box"></div>
+                <div id="mfa-enroll-area" style="display: none; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
+                  <p style="font-size: 0.84rem; margin-bottom: 10px;">
+                    1. Scannez ce QR Code avec <strong>2FAS</strong> ou saisissez la clé : <code id="mfa-secret-text" style="user-select: all;"></code>
+                  </p>
+                  <div id="mfa-qr-container" style="display: inline-block; padding: 8px; background: #fff; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 12px;"></div>
+                  <form id="form-mfa-confirm-enroll">
+                    <div class="form-group">
+                      <label class="form-label" for="mfa-enroll-code">2. Saisissez le code à 6 chiffres affiché dans 2FAS</label>
+                      <input type="text" id="mfa-enroll-code" class="input-control" inputmode="numeric" maxlength="6" placeholder="000000" required />
+                    </div>
+                    <button type="submit" class="btn btn-success btn-sm">Activer 2FAS</button>
+                  </form>
+                </div>
+              </div>
+
+              <div class="panel-card">
                 <h3>Modifier mon mot de passe</h3>
                 <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;">
                   Mettez à jour le mot de passe de votre compte administrateur connecté.
@@ -2445,19 +2466,22 @@
       }
     };
 
-    document.getElementById('form-mfa-confirm-enroll').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const code = document.getElementById('mfa-enroll-code').value.trim();
-      try {
-        const { error } = await sbClient.auth.mfa.challengeAndVerify({ factorId: pendingEnrollFactorId, code });
-        if (error) throw error;
-        showToast('Application 2FAS associée avec succès !', 'success');
-        document.getElementById('mfa-enroll-code').value = '';
-        refreshMfaStatus();
-      } catch (err) {
-        showToast('Code invalide : ' + err.message, 'error');
-      }
-    });
+    const formMfaConfirmEnroll = document.getElementById('form-mfa-confirm-enroll');
+    if (formMfaConfirmEnroll) {
+      formMfaConfirmEnroll.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const code = document.getElementById('mfa-enroll-code').value.trim();
+        try {
+          const { error } = await sbClient.auth.mfa.challengeAndVerify({ factorId: pendingEnrollFactorId, code });
+          if (error) throw error;
+          showToast('Application 2FAS associée avec succès !', 'success');
+          document.getElementById('mfa-enroll-code').value = '';
+          refreshMfaStatus();
+        } catch (err) {
+          showToast('Code invalide : ' + err.message, 'error');
+        }
+      });
+    }
 
     window.unenrollTotp = async function(factorId) {
       try {
