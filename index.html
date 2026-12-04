@@ -2130,760 +2130,16 @@
   <script>
     // =========================================================================
     // CONFIGURATION SUPABASE (PROJET UNSS60 - PARC MATÉRIEL)
-    // =========================================================================
-    const SUPABASE_URL = 'https://nqukbfkjhmhvkacjprvg.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_ZTnmk52FU_DP5dQZVNZ7Gg_Avi_SyRb';
-
-    let supabaseClient = null;
-    const isSupabaseConfigured = SUPABASE_URL.startsWith('https://') && SUPABASE_ANON_KEY.length > 20;
-
-    if (isSupabaseConfigured && window.supabase) {
-      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    }
-
-    // =========================================================================
-    // CLÉS DE STOCKAGE LOCAL (CACHE / FALLBACK) & GESTION DU THÈME
-    // =========================================================================
-    const STORAGE_KEY_THEME = 'unss60_theme_v1';
+// ... existing code ... -->
     const STORAGE_KEY_MAT = 'unss60_local_materiel_v3';
     const STORAGE_KEY_RES = 'unss60_local_reservations_v3';
     const STORAGE_KEY_MAINT = 'unss60_local_maintenances_v3';
     const STORAGE_KEY_PACKS = 'unss60_local_packs_v3';
+    const STORAGE_KEY_SETTINGS = 'unss60_local_settings_v3';
+    const STORAGE_KEY_CART = 'unss60_local_cart_v3';
+
     let currentAdminUser = null;
-    let pendingMfaFactorId = null;
-    let pendingLoginEmail = '';
-    let pendingEnrollFactorId = null;
-    let calendarViewMode = 'month'; // 'month' | 'gantt'
-    let checkoutSignatureData = '';
-    let scannerStream = null;
-    let scannerAnimFrame = null;
-
-    function applyTheme(theme) {
-      document.documentElement.setAttribute('data-theme', theme);
-      const isDark = theme === 'dark';
-      document.getElementById('icon-theme-moon').style.display = isDark ? 'none' : 'block';
-      document.getElementById('icon-theme-sun').style.display = isDark ? 'block' : 'none';
-      localStorage.setItem(STORAGE_KEY_THEME, theme);
-    }
-
-    document.getElementById('btn-theme-toggle').addEventListener('click', () => {
-      const current = document.documentElement.getAttribute('data-theme') || 'light';
-      applyTheme(current === 'dark' ? 'light' : 'dark');
-    });
-
-    // =========================================================================
-    // DONNÉES DE DÉMONSTRATION & STOCKAGE LOCAL
-    // =========================================================================
-    const FALLBACK_IMG = "data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='260' viewBox='0 0 400 260'%3E%3Crect fill='%23e2e8f0' width='400' height='260'/%3E%3Ctext fill='%2364748b' font-family='sans-serif' font-size='16' font-weight='bold' x='50%25' y='50%25' text-anchor='middle' dominant-baseline='middle'%3EAucune photo disponible%3C/text%3E%3C/svg%3E";
-
-    function createPlaceholderSvg(label, bgStart, bgEnd, textColor) {
-      return `data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='260' viewBox='0 0 400 260'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='${encodeURIComponent(bgStart)}'/%3E%3Cstop offset='100%25' stop-color='${encodeURIComponent(bgEnd)}'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect fill='url(%23g)' width='400' height='260'/%3E%3Ccircle cx='340' cy='45' r='70' fill='%23ffffff' fill-opacity='0.22'/%3E%3Ccircle cx='55' cy='220' r='55' fill='%23ffffff' fill-opacity='0.18'/%3E%3Ctext fill='${encodeURIComponent(textColor)}' font-family='sans-serif' font-size='20' font-weight='bold' x='50%25' y='52%25' text-anchor='middle' dominant-baseline='middle'%3E${encodeURIComponent(label)}%3C/text%3E%3C/svg%3E`;
-    }
-
-    function toIsoDate(dateObj) {
-      const y = dateObj.getFullYear();
-      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-      const d = String(dateObj.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
-
-    function addDaysIso(baseDate, days) {
-      const copy = new Date(baseDate);
-      copy.setDate(copy.getDate() + days);
-      return toIsoDate(copy);
-    }
-
-    function getDefaultSettings() {
-      return {
-        orgName: 'UNSS60 - Parc Matériel',
-        orgAddress: 'Service Départemental UNSS Oise — Accueil logistique (8h30 - 17h00)',
-        orgLogo: '',
-        orgTerms: "L'emprunteur reconnaît avoir vérifié l'état et la complétude du matériel remis. Il s'engage à le restituer propre, complet et en parfait état de fonctionnement à la date et au créneau convenus.",
-        adminPin: '1234'
-      };
-    }
-
-    function getSeedData() {
-      const today = new Date();
-      const materiel = [
-        {
-          id: 'mat-1',
-          nom: 'Vidéoprojecteur Epson EB-FH06',
-          categorie: 'Audiovisuel',
-          quantite: 4,
-          description: 'Sacoche transport + câble HDMI 5m + télécommande + câble secteur',
-          serials: ['VP-001', 'VP-002', 'VP-003', 'VP-004'],
-          photo_url: createPlaceholderSvg('Vidéoprojecteur HD', '#dbeafe', '#bfdbfe', '#1e3a8a')
-        },
-        {
-          id: 'mat-2',
-          nom: 'Enceinte Portable JBL PartyBox',
-          categorie: 'Sonorisation',
-          quantite: 2,
-          description: 'Enceinte autonome + 1 micro filaire + câble alimentation',
-          serials: ['SON-01', 'SON-02'],
-          photo_url: createPlaceholderSvg('Enceinte Portable', '#fef3c7', '#fde68a', '#78350f')
-        },
-        {
-          id: 'mat-3',
-          nom: 'Mallette 10 Tablettes iPad',
-          categorie: 'Informatique',
-          quantite: 3,
-          description: '10 iPads sous housse + borne Wi-Fi + chargeur multi-ports intégré',
-          serials: ['TAB-A', 'TAB-B', 'TAB-C'],
-          photo_url: createPlaceholderSvg('Mallette Tablettes', '#d1fae5', '#a7f3d0', '#065f46')
-        },
-        {
-          id: 'mat-4',
-          nom: 'Chronomètre Laser & Cellules',
-          categorie: 'Sport & Mesure',
-          quantite: 2,
-          description: '2 trépieds + 2 cellules photoélectriques + console radio',
-          serials: ['CHR-101', 'CHR-102'],
-          photo_url: createPlaceholderSvg('Chronomètre Laser', '#ede9fe', '#ddd6fe', '#4c1d95')
-        },
-        {
-          id: 'mat-5',
-          nom: 'Talkies-Walkies Motorola (Lot de 6)',
-          categorie: 'Communication',
-          quantite: 5,
-          description: 'Valise de 6 talkies-walkies + 6 oreillettes + socle chargeur',
-          serials: ['TW-01', 'TW-02', 'TW-03', 'TW-04', 'TW-05'],
-          photo_url: createPlaceholderSvg('Lot Talkies-Walkies', '#e0f2fe', '#bae6fd', '#0c4a6e')
-        },
-        {
-          id: 'mat-6',
-          nom: 'Barnum Pliant 3x3m Renforcé',
-          categorie: 'Événementiel',
-          quantite: 3,
-          description: 'Structure aluminium + toile toit + 4 poids de lestage + housse à roulettes',
-          serials: ['BAR-01', 'BAR-02', 'BAR-03'],
-          photo_url: createPlaceholderSvg('Barnum 3x3m', '#ffe4e6', '#fecdd3', '#881337')
-        }
-      ];
-
-      const reservations = [
-        {
-          id: 'res-1001',
-          articles: [
-            { materiel_id: 'mat-1', quantite_demandee: 2, serials_assigned: ['VP-001', 'VP-002'] },
-            { materiel_id: 'mat-2', quantite_demandee: 1, serials_assigned: ['SON-01'] }
-          ],
-          nom_demandeur: 'Claire Moreau',
-          email_demandeur: 'claire.moreau@lycee-exemple.fr',
-          etablissement: 'AS Lycée Polyvalent',
-          date_debut: addDaysIso(today, -3),
-          date_fin: addDaysIso(today, -1),
-          creneau: 'journee',
-          motif: 'Championnat départemental Athlétisme',
-          statut: 'en_cours',
-          created_at: new Date().toISOString()
-        },
-        {
-          id: 'res-1002',
-          articles: [
-            { materiel_id: 'mat-4', quantite_demandee: 1 },
-            { materiel_id: 'mat-5', quantite_demandee: 2 }
-          ],
-          nom_demandeur: 'Marc Lefèvre',
-          email_demandeur: 'm.lefevre@college-beauvais.fr',
-          etablissement: 'AS Collège Henri Baumont',
-          date_debut: addDaysIso(today, 1),
-          date_fin: addDaysIso(today, 3),
-          creneau: 'journee',
-          motif: 'Cross départemental UNSS60',
-          statut: 'validee',
-          created_at: new Date().toISOString()
-        },
-        {
-          id: 'res-1003',
-          articles: [
-            { materiel_id: 'mat-1', quantite_demandee: 2 },
-            { materiel_id: 'mat-6', quantite_demandee: 1 }
-          ],
-          nom_demandeur: 'Sophie Bernard',
-          email_demandeur: 's.bernard@college-exemple.fr',
-          etablissement: 'AS Collège Jean Jaurès',
-          date_debut: addDaysIso(today, 2),
-          date_fin: addDaysIso(today, 5),
-          creneau: 'matin',
-          motif: 'Rencontre Raid Multi-activités',
-          statut: 'en_attente',
-          created_at: new Date().toISOString()
-        }
-      ];
-
-      const maintenances = [
-        {
-          id: 'mnt-1',
-          materiel_id: 'mat-6',
-          quantite: 1,
-          date_debut: addDaysIso(today, 0),
-          date_fin: addDaysIso(today, 5),
-          motif: 'Remplacement pied télescopique et couture bâche'
-        }
-      ];
-
-      const packs = [
-        {
-          id: 'pack-1',
-          nom: 'Pack Événement & Arrivée Course',
-          items: [
-            { materiel_id: 'mat-6', quantite: 1 },
-            { materiel_id: 'mat-2', quantite: 1 },
-            { materiel_id: 'mat-4', quantite: 1 },
-            { materiel_id: 'mat-5', quantite: 1 }
-          ]
-        },
-        {
-          id: 'pack-2',
-          nom: 'Pack Réunion & Formation',
-          items: [
-            { materiel_id: 'mat-1', quantite: 1 },
-            { materiel_id: 'mat-3', quantite: 1 }
-          ]
-        }
-      ];
-
-      return { materiel, reservations, maintenances, packs, settings: getDefaultSettings() };
-    }
-
-    let materielList = [];
-    let reservationsList = [];
-    let maintenancesList = [];
-    let packsList = [];
-    let orgSettings = getDefaultSettings();
-    let cartItems = [];
-    let currentCalendarDate = new Date();
-    currentCalendarDate.setDate(1);
-
-    function getReservationArticles(res) {
-      if (Array.isArray(res.articles) && res.articles.length > 0) return res.articles;
-      if (res.materiel_id) return [{ materiel_id: res.materiel_id, quantite_demandee: res.quantite_demandee || 1 }];
-      return [];
-    }
-
-    function isReservationOverdue(res) {
-      if (res.statut !== 'en_cours') return false;
-      const todayIso = toIsoDate(new Date());
-      return res.date_fin < todayIso;
-    }
-
-    function formatSlotLabel(slot) {
-      if (slot === 'matin') return 'Matin (8h-12h)';
-      if (slot === 'apres_midi') return 'Après-midi (13h-18h)';
-      return 'Journée entière';
-    }
-
-    function slotsOverlap(slotA = 'journee', slotB = 'journee') {
-      if (slotA === 'journee' || slotB === 'journee') return true;
-      return slotA === slotB;
-    }
-
-    // =========================================================================
-    // CHARGEMENT & SYNCHRONISATION SUPABASE (AVEC FALLBACK LOCALSTORAGE)
-    // =========================================================================
-    async function loadFromDatabase() {
-      const savedTheme = localStorage.getItem(STORAGE_KEY_THEME) || 'light';
-      applyTheme(savedTheme);
-
-      const rawCart = localStorage.getItem(STORAGE_KEY_CART);
-      cartItems = rawCart ? JSON.parse(rawCart) : [];
-
-      if (supabaseClient) {
-        try {
-          const [resMat, resRes, resMaint, resPacks, resSet] = await Promise.all([
-            supabaseClient.from('materiel').select('*'),
-            supabaseClient.from('reservations').select('*').order('created_at', { ascending: false }),
-            supabaseClient.from('maintenances').select('*').order('created_at', { ascending: false }),
-            supabaseClient.from('packs').select('*'),
-            supabaseClient.from('parametres').select('*').eq('id', 'default').maybeSingle()
-          ]);
-
-          if (resMat.error) throw resMat.error;
-          materielList = resMat.data || [];
-          reservationsList = resRes.data || [];
-          maintenancesList = resMaint.data || [];
-          packsList = resPacks.data || [];
-
-          if (resSet.data) {
-            orgSettings = {
-              orgName: resSet.data.org_name || 'UNSS60 - Parc Matériel',
-              orgAddress: resSet.data.org_address || '',
-              orgLogo: resSet.data.org_logo || '',
-              orgTerms: resSet.data.org_terms || getDefaultSettings().orgTerms,
-              adminPin: resSet.data.admin_pin || ''
-            };
-          }
-          cleanCartAgainstInventory();
-          return;
-        } catch (err) {
-          console.error('Erreur chargement Supabase :', err);
-          showToast('Erreur de connexion à Supabase : ' + err.message, 'error', 6000);
-        }
-      }
-
-      // Fallback localStorage si hors-ligne
-      const rawMat = localStorage.getItem(STORAGE_KEY_MAT);
-      const rawRes = localStorage.getItem(STORAGE_KEY_RES);
-      if (!rawMat || !rawRes) {
-        const seed = getSeedData();
-        materielList = seed.materiel;
-        reservationsList = seed.reservations;
-        maintenancesList = seed.maintenances;
-        packsList = seed.packs;
-        orgSettings = seed.settings;
-        saveToStorage();
-      } else {
-        materielList = JSON.parse(rawMat);
-        reservationsList = JSON.parse(rawRes);
-        maintenancesList = JSON.parse(localStorage.getItem(STORAGE_KEY_MAINT) || '[]');
-        packsList = JSON.parse(localStorage.getItem(STORAGE_KEY_PACKS) || '[]');
-        orgSettings = { ...getDefaultSettings(), ...JSON.parse(localStorage.getItem(STORAGE_KEY_SETTINGS) || '{}') };
-      }
-      cleanCartAgainstInventory();
-    }
-
-    function saveToStorage() {
-      localStorage.setItem(STORAGE_KEY_CART, JSON.stringify(cartItems));
-      if (!supabaseClient) {
-        localStorage.setItem(STORAGE_KEY_MAT, JSON.stringify(materielList));
-        localStorage.setItem(STORAGE_KEY_RES, JSON.stringify(reservationsList));
-        localStorage.setItem(STORAGE_KEY_MAINT, JSON.stringify(maintenancesList));
-        localStorage.setItem(STORAGE_KEY_PACKS, JSON.stringify(packsList));
-        localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(orgSettings));
-      }
-    }
-
-    // Fonctions d'écriture Cloud Supabase
-    async function dbUpsertMateriel(item) {
-      if (!supabaseClient) return;
-      const { error } = await supabaseClient.from('materiel').upsert({
-        id: item.id,
-        nom: item.nom,
-        categorie: item.categorie,
-        quantite: item.quantite,
-        description: item.description || '',
-        serials: item.serials || [],
-        photo_url: item.photo_url || ''
-      });
-      if (error) throw error;
-    }
-
-    async function dbDeleteMateriel(id) {
-      if (!supabaseClient) return;
-      const { error } = await supabaseClient.from('materiel').delete().eq('id', id);
-      if (error) throw error;
-    }
-
-    async function dbInsertReservations(rows) {
-      if (!supabaseClient) return;
-      const { error } = await supabaseClient.from('reservations').insert(rows);
-      if (error) throw error;
-    }
-
-    async function dbUpdateReservation(id, patch) {
-      if (!supabaseClient) return;
-      const { error } = await supabaseClient.from('reservations').update(patch).eq('id', id);
-      if (error) throw error;
-    }
-
-    async function dbDeleteReservation(id) {
-      if (!supabaseClient) return;
-      const { error } = await supabaseClient.from('reservations').delete().eq('id', id);
-      if (error) throw error;
-    }
-
-    async function dbInsertMaintenance(mnt) {
-      if (!supabaseClient) return;
-      const { error } = await supabaseClient.from('maintenances').insert(mnt);
-      if (error) throw error;
-    }
-
-    async function dbDeleteMaintenance(id) {
-      if (!supabaseClient) return;
-      const { error } = await supabaseClient.from('maintenances').delete().eq('id', id);
-      if (error) throw error;
-    }
-
-    async function dbInsertPack(pack) {
-      if (!supabaseClient) return;
-      const { error } = await supabaseClient.from('packs').insert(pack);
-      if (error) throw error;
-    }
-
-    async function dbDeletePack(id) {
-      if (!supabaseClient) return;
-      const { error } = await supabaseClient.from('packs').delete().eq('id', id);
-      if (error) throw error;
-    }
-
-    async function dbSaveSettings() {
-      if (!supabaseClient) return;
-      const { error } = await supabaseClient.from('parametres').upsert({
-        id: 'default',
-        org_name: orgSettings.orgName,
-        org_address: orgSettings.orgAddress,
-        org_logo: orgSettings.orgLogo,
-        org_terms: orgSettings.orgTerms,
-        admin_pin: orgSettings.adminPin
-      });
-      if (error) throw error;
-    }
-
-    function setupRealtimeSync() {
-      if (!supabaseClient) return;
-      supabaseClient
-        .channel('unss60-realtime')
-        .on('postgres_changes', { event: '*', schema: 'public' }, async () => {
-          await loadFromDatabase();
-          refreshAllViews();
-        })
-        .subscribe();
-    }
-
-    // Calcule le stock disponible en déduisant les réservations actives (validées ou en cours) ET les maintenances
-    function getAvailableStockForPeriod(materielId, startIso, endIso, slot = 'journee', ignoreResId = null) {
-      const item = materielList.find(m => m.id === materielId);
-      if (!item) return 0;
-      if (!startIso || !endIso || endIso < startIso) return item.quantite;
-
-      let minAvailable = item.quantite;
-      const start = new Date(startIso + 'T00:00:00');
-      const end = new Date(endIso + 'T00:00:00');
-
-      for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-        const iso = toIsoDate(d);
-        let occupiedOnDay = 0;
-
-        for (const r of reservationsList) {
-          if (r.id === ignoreResId) continue;
-          if (r.statut !== 'validee' && r.statut !== 'en_cours') continue;
-          if (!slotsOverlap(r.creneau || 'journee', slot)) continue;
-          if (r.date_debut <= iso && r.date_fin >= iso) {
-            const line = getReservationArticles(r).find(a => a.materiel_id === materielId);
-            if (line) occupiedOnDay += line.quantite_demandee;
-          }
-        }
-
-        for (const mnt of maintenancesList) {
-          if (mnt.materiel_id === materielId && mnt.date_debut <= iso && mnt.date_fin >= iso) {
-            occupiedOnDay += mnt.quantite;
-          }
-        }
-
-        const availOnDay = Math.max(0, item.quantite - occupiedOnDay);
-        if (availOnDay < minAvailable) minAvailable = availOnDay;
-      }
-
-      return minAvailable;
-    }
-
-    function getActiveCatalogPeriod() {
-      const start = document.getElementById('catalog-date-start').value;
-      const end = document.getElementById('catalog-date-end').value;
-      const slot = document.getElementById('catalog-slot-filter').value || 'journee';
-      if (start && end && end >= start) return { active: true, start, end, slot };
-      return { active: false, start: '', end: '', slot };
-    }
-
-    function cleanCartAgainstInventory() {
-      const period = getActiveCatalogPeriod();
-      cartItems = cartItems
-        .map(ci => {
-          const mat = materielList.find(m => m.id === ci.materiel_id);
-          if (!mat) return null;
-          const maxAllowed = period.active
-            ? getAvailableStockForPeriod(mat.id, period.start, period.end, period.slot)
-            : mat.quantite;
-          if (maxAllowed <= 0) return null;
-          return {
-            materiel_id: ci.materiel_id,
-            quantite: Math.min(Math.max(1, ci.quantite), maxAllowed)
-          };
-        })
-        .filter(Boolean);
-    }
-
-    function generateId(prefix) {
-      return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
-    }
-
-    // =========================================================================
-    // UTILITAIRES (TOASTS, DATES, ÉCHAPPEMENT HTML, COMPRESSION IMAGE)
-    // =========================================================================
-    function showToast(message, type = 'info', duration = 4000) {
-      const container = document.getElementById('toast-container');
-      const toast = document.createElement('div');
-      toast.className = `toast ${type}`;
-      toast.innerHTML = `
-        <span>${escapeHtml(message)}</span>
-        <button style="background:none;border:none;cursor:pointer;font-weight:bold;color:var(--text-muted);font-size:1.1rem;line-height:1;" aria-label="Fermer">&times;</button>
-      `;
-      toast.querySelector('button').onclick = () => toast.remove();
-      container.appendChild(toast);
-      setTimeout(() => { if (toast.parentElement) toast.remove(); }, duration);
-    }
-
-    function escapeHtml(str) {
-      if (str === null || str === undefined) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-    }
-
-    function formatDateFR(isoDate) {
-      if (!isoDate) return '';
-      const [y, m, d] = isoDate.split('-');
-      return `${d}/${m}/${y}`;
-    }
-
-    function openModal(id) { document.getElementById(id).classList.add('open'); }
-    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
-
-    function readAndResizeImage(file, maxWidth = 600) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          const img = new Image();
-          img.onload = () => {
-            const scale = Math.min(1, maxWidth / img.width);
-            const canvas = document.createElement('canvas');
-            canvas.width = img.width * scale;
-            canvas.height = img.height * scale;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            resolve(canvas.toDataURL('image/jpeg', 0.8));
-          };
-          img.onerror = reject;
-          img.src = event.target.result;
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    // =========================================================================
-    // RAFRAÎCHISSEMENT GLOBAL DE L'INTERFACE
-    // =========================================================================
-    function refreshAllViews() {
-      cleanCartAgainstInventory();
-      document.getElementById('header-org-name').textContent = orgSettings.orgName || 'UNSS60 - Parc Matériel';
-      populateCategoryFilter();
-      populateCalendarMaterielFilter();
-      renderCatalogPacks();
-      renderCatalog();
-      updateCartUI();
-      if (calendarViewMode === 'month') renderCalendar();
-      else renderGanttCalendar();
-      updatePendingBadge();
-      renderAdminKPIs();
-      renderAdminReservations();
-      renderAdminInventory();
-      renderAdminPacks();
-      renderAdminMaintenances();
-      renderAdminBorrowers();
-      renderAnalytics();
-      loadSettingsForm();
-    }
-
-    function updatePendingBadge() {
-      const pendingCount = reservationsList.filter(r => r.statut === 'en_attente').length;
-      const badge = document.getElementById('admin-pending-badge');
-      if (pendingCount > 0) {
-        badge.textContent = pendingCount;
-        badge.style.display = 'inline-block';
-      } else {
-        badge.style.display = 'none';
-      }
-    }
-
-    // =========================================================================
-    // 1. ESPACE PUBLIC : CATALOGUE, DISPONIBILITÉ PAR CRÉNEAU & PANIER
-    // =========================================================================
-    function populateCategoryFilter() {
-      const select = document.getElementById('catalog-category-filter');
-      const datalist = document.getElementById('categories-list');
-      const currentVal = select.value;
-      const categories = [...new Set(materielList.map(m => m.categorie).filter(Boolean))].sort();
-
-      select.innerHTML = '<option value="ALL">Toutes les catégories</option>' +
-        categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
-      if (categories.includes(currentVal)) select.value = currentVal;
-
-      datalist.innerHTML = categories.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
-    }
-
-    function handleCatalogDateChange() {
-      const startInput = document.getElementById('catalog-date-start');
-      const endInput = document.getElementById('catalog-date-end');
-      const clearBtn = document.getElementById('btn-clear-dates');
-      const banner = document.getElementById('catalog-period-banner');
-      const bannerText = document.getElementById('catalog-period-text');
-
-      if (startInput.value) {
-        endInput.min = startInput.value;
-        if (!endInput.value || endInput.value < startInput.value) {
-          endInput.value = startInput.value;
-        }
-      } else {
-        endInput.min = toIsoDate(new Date());
-      }
-
-      const period = getActiveCatalogPeriod();
-      clearBtn.style.display = (startInput.value || endInput.value) ? 'inline-flex' : 'none';
-
-      if (period.active) {
-        banner.style.display = 'flex';
-        bannerText.innerHTML = `📅 <strong>Disponibilités filtrées :</strong> du <strong>${formatDateFR(period.start)}</strong> au <strong>${formatDateFR(period.end)}</strong> (${formatSlotLabel(period.slot)})`;
-      } else {
-        banner.style.display = 'none';
-      }
-
-      cleanCartAgainstInventory();
-      saveToStorage();
-      renderCatalog();
-      updateCartUI();
-    }
-
-    window.stepCardQty = function(materielId, delta, maxAllowed) {
-      const input = document.getElementById(`card-qty-${materielId}`);
-      if (!input) return;
-      const current = parseInt(input.value, 10) || 1;
-      const next = Math.min(Math.max(1, current + delta), Math.max(1, maxAllowed));
-      input.value = next;
-    };
-
-    function renderCatalogPacks() {
-      const sec = document.getElementById('catalog-packs-section');
-      const listEl = document.getElementById('catalog-packs-list');
-      if (!packsList || packsList.length === 0) {
-        sec.style.display = 'none';
-        return;
-      }
-      sec.style.display = 'block';
-      listEl.innerHTML = packsList.map(p => {
-        const desc = p.items.map(pi => {
-          const mat = materielList.find(m => m.id === pi.materiel_id);
-          return mat ? `${pi.quantite}x ${escapeHtml(mat.nom)}` : '';
-        }).filter(Boolean).join(' • ');
-        return `
-          <div class="pack-card">
-            <div>
-              <div class="pack-card-title">${escapeHtml(p.nom)}</div>
-              <div class="pack-card-items">${desc}</div>
-            </div>
-            <button type="button" class="btn btn-primary btn-sm" onclick="addPackToCart('${p.id}')">+ Ajouter le pack</button>
-          </div>
-        `;
-      }).join('');
-    }
-
-    window.addPackToCart = function(packId) {
-      const pack = packsList.find(p => p.id === packId);
-      if (!pack) return;
-      const period = getActiveCatalogPeriod();
-      let addedCount = 0;
-
-      for (const pi of pack.items) {
-        const mat = materielList.find(m => m.id === pi.materiel_id);
-        if (!mat) continue;
-        const maxAllowed = period.active
-          ? getAvailableStockForPeriod(mat.id, period.start, period.end, period.slot)
-          : mat.quantite;
-        if (maxAllowed <= 0) continue;
-
-        const existing = cartItems.find(c => c.materiel_id === mat.id);
-        const targetQty = Math.min((existing ? existing.quantite : 0) + pi.quantite, maxAllowed);
-        if (existing) existing.quantite = targetQty;
-        else cartItems.push({ materiel_id: mat.id, quantite: targetQty });
-        addedCount++;
-      }
-
-      if (addedCount > 0) {
-        saveToStorage();
-        renderCatalog();
-        updateCartUI();
-        showToast(`Pack « ${pack.nom} » ajouté au panier !`, 'success');
-      } else {
-        showToast('Aucun équipement de ce pack n\'est disponible sur ce créneau.', 'warning');
-      }
-    };
-
-    function renderCatalog() {
-      const grid = document.getElementById('catalog-grid');
-      const search = document.getElementById('catalog-search').value.trim().toLowerCase();
-      const category = document.getElementById('catalog-category-filter').value;
-      const period = getActiveCatalogPeriod();
-
-      const sorted = [...materielList].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
-      const filtered = sorted.filter(item => {
-        const matchSearch = item.nom.toLowerCase().includes(search) ||
-          item.categorie.toLowerCase().includes(search) ||
-          (item.description && item.description.toLowerCase().includes(search));
-        const matchCat = category === 'ALL' || item.categorie === category;
-        return matchSearch && matchCat;
-      });
-
-      if (filtered.length === 0) {
-        grid.innerHTML = '<p style="grid-column: 1 / -1; text-align:center; color:var(--text-muted); padding: 48px 0;">Aucun matériel ne correspond à votre recherche.</p>';
-        return;
-      }
-
-      grid.innerHTML = filtered.map(item => {
-        const imgSrc = item.photo_url ? escapeHtml(item.photo_url) : FALLBACK_IMG;
-        const availQty = period.active
-          ? getAvailableStockForPeriod(item.id, period.start, period.end, period.slot)
-          : item.quantite;
-
-        const hasStock = availQty > 0;
-        const inCart = cartItems.find(c => c.materiel_id === item.id);
-        const defaultQty = inCart ? Math.min(inCart.quantite, availQty || 1) : 1;
-
-        let stockHtml = '';
-        if (period.active) {
-          let badgeClass = 'full';
-          let dotClass = '';
-          if (availQty === 0) {
-            badgeClass = 'none';
-            dotClass = 'empty';
-          } else if (availQty < item.quantite) {
-            badgeClass = 'partial';
-            dotClass = 'partial';
-          }
-          stockHtml = `
-            <span class="stock-dot ${dotClass}"></span>
-            <span class="avail-badge ${badgeClass}">${availQty} dispo sur le créneau</span>
-            <span style="font-size: 0.78rem;">(total : ${item.quantite})</span>
-          `;
-        } else {
-          stockHtml = `
-            <span class="stock-dot ${hasStock ? '' : 'empty'}"></span>
-            <span>Stock total : <strong>${item.quantite}</strong> unité${item.quantite > 1 ? 's' : ''}</span>
-          `;
-        }
-
-        const descHtml = item.description
-          ? `<div class="item-kit-desc"><strong>Inclus :</strong> ${escapeHtml(item.description)}</div>`
-          : '';
-
-        return `
-          <article class="item-card ${inCart ? 'in-cart' : ''}">
-            <div class="item-img-wrap">
-              <img src="${imgSrc}" alt="${escapeHtml(item.nom)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" />
-              <span class="item-category-tag">${escapeHtml(item.categorie)}</span>
-              ${inCart ? `<span class="item-incart-tag">Dans le panier : ${inCart.quantite}</span>` : ''}
-            </div>
-            <div class="item-body">
-              <h2 class="item-title">${escapeHtml(item.nom)}</h2>
-              ${descHtml}
-              <div class="item-stock">${stockHtml}</div>
-              <div class="item-footer">
-                <div class="stepper">
-                  <button type="button" class="stepper-btn" ${hasStock ? '' : 'disabled'} onclick="stepCardQty('${item.id}', -1, ${availQty})" aria-label="Diminuer">−</button>
+// ... existing code ... -->
                   <input
                     type="number"
                     id="card-qty-${item.id}"
@@ -2894,357 +2150,295 @@
                     ${hasStock ? '' : 'disabled'}
                     aria-label="Quantité souhaitée"
                   />
-      document.getElementById('admin-pending-badge').style.display = pendingCount > 0 ? 'inline-block' : 'none';
-      if (pendingCount > 0) document.getElementById('admin-pending-badge').textContent = pendingCount;
+                  <button type="button" class="stepper-btn" ${hasStock ? '' : 'disabled'} onclick="stepCardQty('${item.id}', 1, ${availQty})" aria-label="Augmenter">+</button>
+                </div>
+                <button class="btn ${inCart ? 'btn-success' : 'btn-primary'}" ${hasStock ? '' : 'disabled'} onclick="addToCart('${item.id}')">
+                  ${!hasStock ? (period.active ? 'Indisponible' : 'Stock épuisé') : (inCart ? 'Mettre à jour' : '+ Panier')}
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
     }
+
+    window.addToCart = function(materielId) {
+      const item = materielList.find(m => m.id === materielId);
+      if (!item) return;
+
+      const period = getActiveCatalogPeriod();
+      const maxAllowed = period.active
+        ? getAvailableStockForPeriod(item.id, period.start, period.end, period.slot)
+        : item.quantite;
+
+      if (maxAllowed <= 0) {
+        showToast('Cet équipement est indisponible sur le créneau sélectionné.', 'error');
+        return;
+      }
+
+      const qtyInput = document.getElementById(`card-qty-${materielId}`);
+      const qty = parseInt(qtyInput ? qtyInput.value : '1', 10);
+
+      if (isNaN(qty) || qty < 1 || qty > maxAllowed) {
+        showToast(`Quantité invalide (entre 1 et ${maxAllowed}).`, 'error');
+        return;
+      }
+
+      const existing = cartItems.find(c => c.materiel_id === materielId);
+      if (existing) {
+        existing.quantite = qty;
+        showToast(`Quantité mise à jour : ${item.nom} (x${qty}).`, 'info', 2200);
+      } else {
+        cartItems.push({ materiel_id: materielId, quantite: qty });
+        showToast(`Ajouté au panier : ${item.nom} (x${qty}).`, 'success', 2200);
+      }
+
+      saveToStorage();
+      renderCatalog();
+      updateCartUI();
+    };
+
+    window.updateCartItemQty = function(materielId, newQtyStr) {
+      const item = materielList.find(m => m.id === materielId);
+      const entry = cartItems.find(c => c.materiel_id === materielId);
+      if (!item || !entry) return;
+
+      const period = getActiveCatalogPeriod();
+      const maxAllowed = period.active
+        ? getAvailableStockForPeriod(item.id, period.start, period.end, period.slot)
+        : item.quantite;
+
+      const qty = parseInt(newQtyStr, 10);
+      if (isNaN(qty) || qty < 1) {
+        removeFromCart(materielId);
+        return;
+      }
+      entry.quantite = Math.min(qty, maxAllowed);
+      saveToStorage();
+      renderCatalog();
+      updateCartUI();
+    };
+
+    window.removeFromCart = function(materielId) {
+      cartItems = cartItems.filter(c => c.materiel_id !== materielId);
+      saveToStorage();
+      renderCatalog();
+      updateCartUI();
+    };
+
+    function updateCartUI() {
+      const count = cartItems.length;
+      document.getElementById('header-cart-count').textContent = count;
+      document.getElementById('floating-cart-count').textContent = count;
+
+      const floatingBtn = document.getElementById('btn-floating-cart');
+      const isCatalogActive = document.getElementById('view-catalog').classList.contains('active');
+      floatingBtn.style.display = (count > 0 && isCatalogActive) ? 'flex' : 'none';
+
+      renderCartModalList();
+    }
+
+    function renderCartModalList() {
+      const container = document.getElementById('cart-items-container');
+      const formFields = document.getElementById('cart-form-fields');
+      const submitBtn = document.getElementById('btn-submit-cart');
+      const clearBtn = document.getElementById('btn-clear-cart');
+      const period = getActiveCatalogPeriod();
+
+      if (cartItems.length === 0) {
+        container.innerHTML = `
+          <div style="padding: 26px; text-align: center; color: var(--text-muted); background: var(--bg-subtle);">
+            Votre panier est vide. Sélectionnez des équipements dans le catalogue pour composer votre demande.
+          </div>
+        `;
+        formFields.style.display = 'none';
+        submitBtn.disabled = true;
+        clearBtn.style.display = 'none';
+        return;
+      }
+
+      formFields.style.display = 'block';
+      submitBtn.disabled = false;
+      clearBtn.style.display = 'inline-flex';
+
+      container.innerHTML = cartItems.map(ci => {
+        const mat = materielList.find(m => m.id === ci.materiel_id);
+        if (!mat) return '';
+        const maxAllowed = period.active
+          ? getAvailableStockForPeriod(mat.id, period.start, period.end, period.slot)
+          : mat.quantite;
+        const maxLabel = period.active
+          ? `Dispo sur le créneau : ${maxAllowed} (total : ${mat.quantite})`
+          : `Stock max : ${mat.quantite}`;
+
+        return `
+          <div class="cart-item-row">
+            <div class="cart-item-info">
+              <div class="cart-item-name">${escapeHtml(mat.nom)}</div>
+              <div class="cart-item-meta">${escapeHtml(mat.categorie)} • ${maxLabel}</div>
+            </div>
+            <div class="cart-item-controls">
+              <label style="font-size:0.8rem; color:var(--text-muted);">Qté :</label>
+              <input
+                type="number"
+                class="cart-qty-input"
+                min="1"
+                max="${maxAllowed}"
+                value="${ci.quantite}"
+                onchange="updateCartItemQty('${mat.id}', this.value)"
+              />
+              <button type="button" class="btn btn-danger btn-sm" onclick="removeFromCart('${mat.id}')" title="Retirer">
+                ✕
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getUniqueBorrowers() {
+      const map = new Map();
+      for (const r of reservationsList) {
+        const key = (r.email_demandeur || r.nom_demandeur || '').trim().toLowerCase();
+        if (!key) continue;
+        if (!map.has(key)) {
+          map.set(key, {
+            nom: r.nom_demandeur,
+            email: r.email_demandeur,
+            etablissement: r.etablissement,
+            total: 0,
+            active: 0,
+            overdue: 0
+          });
+        }
+        const entry = map.get(key);
+        entry.total += 1;
+        if (r.statut === 'en_cours') entry.active += 1;
+        if (isReservationOverdue(r)) entry.overdue += 1;
+      }
+      return Array.from(map.values()).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+    }
+
+    function openCartModal() {
+      const today = toIsoDate(new Date());
+      const debutInput = document.getElementById('res-debut');
+      const finInput = document.getElementById('res-fin');
+      const creneauSelect = document.getElementById('res-creneau');
+      debutInput.min = today;
+      finInput.min = today;
+
+      const period = getActiveCatalogPeriod();
+      if (period.active) {
+        debutInput.value = period.start;
+        finInput.value = period.end;
+        creneauSelect.value = period.slot || 'journee';
+      }
+
+      const borrowers = getUniqueBorrowers();
+      const kbBar = document.getElementById('known-borrowers-bar');
+      const kbSelect = document.getElementById('select-known-borrower');
+      if (borrowers.length > 0) {
+        kbBar.style.display = 'block';
+        kbSelect.innerHTML = '<option value="">-- Nouvel emprunteur --</option>' +
+          borrowers.map((b, idx) => `<option value="${idx}">${escapeHtml(b.nom)} — ${escapeHtml(b.etablissement)}</option>`).join('');
+        kbSelect.onchange = () => {
+          const val = kbSelect.value;
+          if (val !== '') {
+            const chosen = borrowers[parseInt(val, 10)];
+            if (chosen) {
+              document.getElementById('res-nom').value = chosen.nom;
+              document.getElementById('res-email').value = chosen.email;
+              document.getElementById('res-etablissement').value = chosen.etablissement;
+            }
+          }
+        };
+      } else {
+        kbBar.style.display = 'none';
+      }
+
+      renderCartModalList();
+      openModal('modal-cart');
+    }
+
+    document.getElementById('btn-header-cart').addEventListener('click', openCartModal);
+    document.getElementById('btn-floating-cart').addEventListener('click', openCartModal);
+
+    document.getElementById('btn-clear-cart').addEventListener('click', () => {
+      cartItems = [];
+      saveToStorage();
+      renderCatalog();
+      updateCartUI();
+      showToast('Panier vidé.', 'info');
+    });
+
+    document.getElementById('form-reserve-cart').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (cartItems.length === 0) {
+        showToast('Votre panier est vide.', 'error');
+        return;
+      }
+
+      const nom = document.getElementById('res-nom').value.trim();
+      const email = document.getElementById('res-email').value.trim();
+      const etablissement = document.getElementById('res-etablissement').value.trim();
+      const dateDebut = document.getElementById('res-debut').value;
+      const dateFin = document.getElementById('res-fin').value;
+      const creneau = document.getElementById('res-creneau').value || 'journee';
+      const recurrenceWeeks = parseInt(document.getElementById('res-recurrence').value, 10) || 1;
+      const motif = document.getElementById('res-motif').value.trim();
+
+      if (dateFin < dateDebut) {
+        showToast('La date de fin doit être postérieure ou égale à la date de début.', 'error');
+        return;
+      }
+
+      const baseStart = new Date(dateDebut + 'T00:00:00');
+      const baseEnd = new Date(dateFin + 'T00:00:00');
+      const newReservations = [];
+
+      for (let w = 0; w < recurrenceWeeks; w++) {
+        const wStart = addDaysIso(baseStart, w * 7);
+        const wEnd = addDaysIso(baseEnd, w * 7);
+        newReservations.push({
+          id: generateId('res'),
+          articles: cartItems.map(ci => ({
+            materiel_id: ci.materiel_id,
+            quantite_demandee: ci.quantite
+          })),
+          nom_demandeur: nom,
+          email_demandeur: email,
+          etablissement,
+          date_debut: wStart,
+          date_fin: wEnd,
+          creneau,
+          motif: recurrenceWeeks > 1 ? `${motif ? motif + ' — ' : ''}Séance ${w + 1}/${recurrenceWeeks}` : motif,
+          statut: 'en_attente',
+          created_at: new Date().toISOString()
+        });
+      }
+
+      try {
+        await dbInsertReservations(newReservations);
+        reservationsList.unshift(...newReservations);
+        cartItems = [];
+        document.getElementById('form-reserve-cart').reset();
+        saveToStorage();
+        closeModal('modal-cart');
+        showToast(
+          recurrenceWeeks > 1
+            ? `${recurrenceWeeks} demandes récurrentes enregistrées !`
+            : 'Votre demande de réservation groupée a bien été enregistrée !',
+          'success'
+        );
+        refreshAllViews();
+      } catch (err) {
+        showToast('Erreur lors de l\'envoi : ' + err.message, 'error');
+      }
+    });
 
     // =========================================================================
     // AUTHENTIFICATION SUPABASE (E-MAIL + MOT DE PASSE + 2FA TOTP / E-MAIL)
-    // =========================================================================
-    async function checkAdminAuthState() {
-      const lockScreen = document.getElementById('admin-lock-screen');
-      const content = document.getElementById('admin-content-wrapper');
-      const emailBadge = document.getElementById('admin-user-email-badge');
-
-      if (!supabaseClient) {
-        lockScreen.style.display = 'none';
-        content.style.display = 'block';
-        return;
-      }
-
-      const { data: { session } } = await supabaseClient.auth.getSession();
-      if (!session) {
-        currentAdminUser = null;
-        lockScreen.style.display = 'block';
-        content.style.display = 'none';
-        resetLoginScreenToStep1();
-        return;
-      }
-
-      // Vérifier si l'utilisateur a activé la 2FA (TOTP) et doit valider le niveau aal2
-      const { data: aalData } = await supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (aalData && aalData.nextLevel === 'aal2' && aalData.currentLevel !== 'aal2') {
-        const { data: factorsData } = await supabaseClient.auth.mfa.listFactors();
-        const totpFactor = factorsData && factorsData.totp ? factorsData.totp.find(f => f.status === 'verified') : null;
-        if (totpFactor) {
-          pendingMfaFactorId = totpFactor.id;
-          pendingLoginEmail = session.user.email || '';
-          show2faStep(pendingLoginEmail, true);
-          lockScreen.style.display = 'block';
-          content.style.display = 'none';
-          return;
-        }
-      }
-
-      currentAdminUser = session.user;
-      emailBadge.textContent = currentAdminUser.email || 'Administrateur';
-      lockScreen.style.display = 'none';
-      content.style.display = 'block';
-      refreshMfaSettingsUI();
-    }
-
-    function resetLoginScreenToStep1() {
-      document.getElementById('form-admin-login').style.display = 'block';
-      document.getElementById('admin-2fa-step').style.display = 'none';
-      document.getElementById('auth-step-subtitle').textContent = 'Connectez-vous avec votre compte administrateur Supabase.';
-      pendingMfaFactorId = null;
-    }
-
-    function show2faStep(email, hasTotpFactor) {
-      document.getElementById('form-admin-login').style.display = 'none';
-      document.getElementById('admin-2fa-step').style.display = 'block';
-      document.getElementById('2fa-email-target').textContent = email;
-      document.getElementById('auth-step-subtitle').textContent = 'Vérification en deux étapes requise pour sécuriser l\'accès.';
-
-      const tabTotp = document.getElementById('btn-2fa-tab-totp');
-      const tabEmail = document.getElementById('btn-2fa-tab-email');
-      if (hasTotpFactor) {
-        tabTotp.style.display = 'inline-flex';
-        switch2faTab('totp');
-      } else {
-        tabTotp.style.display = 'none';
-        switch2faTab('email');
-      }
-    }
-
-    function switch2faTab(mode) {
-      const isTotp = mode === 'totp';
-      document.getElementById('btn-2fa-tab-totp').className = isTotp ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm';
-      document.getElementById('btn-2fa-tab-email').className = !isTotp ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm';
-      document.getElementById('form-2fa-totp').style.display = isTotp ? 'block' : 'none';
-      document.getElementById('panel-2fa-email').style.display = !isTotp ? 'block' : 'none';
-    }
-
-    document.getElementById('btn-2fa-tab-totp').addEventListener('click', () => switch2faTab('totp'));
-    document.getElementById('btn-2fa-tab-email').addEventListener('click', () => switch2faTab('email'));
-
-    document.getElementById('btn-cancel-2fa').addEventListener('click', async () => {
-      if (supabaseClient) await supabaseClient.auth.signOut();
-      resetLoginScreenToStep1();
-    });
-
-    // Étape 1 : Connexion E-mail + Mot de passe
-    document.getElementById('form-admin-login').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!supabaseClient) return;
-
-      const email = document.getElementById('admin-login-email').value.trim();
-      const password = document.getElementById('admin-login-password').value;
-      const btn = document.getElementById('btn-admin-login-submit');
-      btn.disabled = true;
-      btn.textContent = 'Vérification...';
-
-      try {
-        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-
-        pendingLoginEmail = email;
-        document.getElementById('admin-login-password').value = '';
-
-        // Vérifier si un facteur TOTP (2FAS) est actif sur ce compte
-        const { data: factorsData } = await supabaseClient.auth.mfa.listFactors();
-        const totpFactor = factorsData && factorsData.totp ? factorsData.totp.find(f => f.status === 'verified') : null;
-
-        if (totpFactor) {
-          pendingMfaFactorId = totpFactor.id;
-          show2faStep(email, true);
-          showToast('Saisissez le code de votre application 2FAS (ou demandez un code par e-mail).', 'info');
-        } else {
-          await checkAdminAuthState();
-          showToast('Connexion administrateur réussie.', 'success');
-        }
-      } catch (err) {
-        showToast('Échec de connexion : ' + err.message, 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Se connecter';
-      }
-    });
-
-    // Étape 2A : Vérification code TOTP (2FAS)
-    document.getElementById('form-2fa-totp').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!supabaseClient || !pendingMfaFactorId) return;
-
-      const code = document.getElementById('admin-totp-code').value.trim();
-      const btn = document.getElementById('btn-verify-totp');
-      btn.disabled = true;
-      btn.textContent = 'Validation...';
-
-      try {
-        const { data: challengeData, error: chErr } = await supabaseClient.auth.mfa.challenge({ factorId: pendingMfaFactorId });
-        if (chErr) throw chErr;
-
-        const { error: verErr } = await supabaseClient.auth.mfa.verify({
-          factorId: pendingMfaFactorId,
-          challengeId: challengeData.id,
-          code
-        });
-        if (verErr) throw verErr;
-
-        document.getElementById('admin-totp-code').value = '';
-        await checkAdminAuthState();
-        showToast('Double authentification 2FAS validée !', 'success');
-      } catch (err) {
-        showToast('Code 2FAS invalide : ' + err.message, 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Vérifier le code 2FAS';
-      }
-    });
-
-    // Étape 2B : Envoi & Vérification code OTP par e-mail
-    document.getElementById('btn-send-email-otp').addEventListener('click', async () => {
-      if (!supabaseClient || !pendingLoginEmail) return;
-      const btn = document.getElementById('btn-send-email-otp');
-      btn.disabled = true;
-      btn.textContent = 'Envoi en cours...';
-
-      try {
-        // Déconnexion de la session partielle aal1 pour permettre la validation complète par OTP e-mail
-        await supabaseClient.auth.signOut();
-        const { error } = await supabaseClient.auth.signInWithOtp({
-          email: pendingLoginEmail,
-          options: { shouldCreateUser: false }
-        });
-        if (error) throw error;
-        showToast(`Code envoyé par e-mail à ${pendingLoginEmail}.`, 'success');
-      } catch (err) {
-        showToast('Erreur envoi e-mail : ' + err.message, 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Renvoyer le code par e-mail';
-      }
-    });
-
-    document.getElementById('form-2fa-email').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!supabaseClient || !pendingLoginEmail) return;
-
-      const token = document.getElementById('admin-email-otp-code').value.trim();
-      const btn = document.getElementById('btn-verify-email-otp');
-      btn.disabled = true;
-      btn.textContent = 'Validation...';
-
-      try {
-        const { error } = await supabaseClient.auth.verifyOtp({
-          email: pendingLoginEmail,
-          token,
-          type: 'email'
-        });
-        if (error) throw error;
-
-        document.getElementById('admin-email-otp-code').value = '';
-        await checkAdminAuthState();
-        showToast('Code e-mail validé, bienvenue !', 'success');
-      } catch (err) {
-        showToast('Code e-mail invalide ou expiré : ' + err.message, 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Valider le code e-mail';
-      }
-    });
-
-    document.getElementById('btn-logout-admin').addEventListener('click', async () => {
-      if (supabaseClient) await supabaseClient.auth.signOut();
-      currentAdminUser = null;
-      await checkAdminAuthState();
-      showToast('Vous êtes déconnecté.', 'info', 2500);
-    });
-
-    // Gestion de l'enrôlement 2FA (2FAS / TOTP) dans l'onglet Paramètres
-    async function refreshMfaSettingsUI() {
-      const box = document.getElementById('mfa-status-box');
-      const enrollArea = document.getElementById('mfa-enroll-area');
-      if (!supabaseClient || !currentAdminUser) {
-        box.innerHTML = '<span style="color:var(--text-muted); font-size:0.84rem;">Connectez-vous via Supabase pour gérer la 2FA.</span>';
-        return;
-      }
-
-      const { data } = await supabaseClient.auth.mfa.listFactors();
-      const verifiedTotp = data && data.totp ? data.totp.find(f => f.status === 'verified') : null;
-
-      if (verifiedTotp) {
-        enrollArea.style.display = 'none';
-        box.innerHTML = `
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--success-bg); border:1px solid var(--success-border); padding:10px 12px; border-radius:8px;">
-            <span style="color:var(--success); font-weight:700; font-size:0.86rem;">✅ Application 2FAS activée sur votre compte</span>
-            <button type="button" class="btn btn-danger btn-sm" onclick="unenrollTotpFactor('${verifiedTotp.id}')">Désactiver 2FAS</button>
-          </div>
-        `;
-      } else {
-        box.innerHTML = `
-          <button type="button" class="btn btn-primary btn-sm" onclick="startEnrollTotp()">
-            + Configurer l'application 2FAS (QR Code)
-          </button>
-        `;
-      }
-    }
-
-    window.startEnrollTotp = async function() {
-      if (!supabaseClient) return;
-      try {
-        // Nettoyer d'éventuels facteurs non vérifiés précédents
-        const { data: existing } = await supabaseClient.auth.mfa.listFactors();
-        if (existing && existing.all) {
-          for (const f of existing.all) {
-            if (f.status !== 'verified') await supabaseClient.auth.mfa.unenroll({ factorId: f.id });
-          }
-        }
-
-        const { data, error } = await supabaseClient.auth.mfa.enroll({
-          factorType: 'totp',
-          friendlyName: '2FAS UNSS60'
-        });
-        if (error) throw error;
-
-        pendingEnrollFactorId = data.id;
-        document.getElementById('mfa-secret-text').textContent = data.totp.secret;
-        const qrContainer = document.getElementById('mfa-qr-container');
-        qrContainer.innerHTML = '';
-        if (window.QRCode) {
-          new QRCode(qrContainer, { text: data.totp.uri, width: 150, height: 150 });
-        }
-        document.getElementById('mfa-enroll-area').style.display = 'block';
-      } catch (err) {
-        showToast('Erreur initialisation 2FAS : ' + err.message, 'error');
-      }
-    };
-
-    document.getElementById('form-mfa-confirm-enroll').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!supabaseClient || !pendingEnrollFactorId) return;
-      const code = document.getElementById('mfa-enroll-code').value.trim();
-      try {
-        const { data: chData, error: chErr } = await supabaseClient.auth.mfa.challenge({ factorId: pendingEnrollFactorId });
-        if (chErr) throw chErr;
-        const { error: verErr } = await supabaseClient.auth.mfa.verify({
-          factorId: pendingEnrollFactorId,
-          challengeId: chData.id,
-          code
-        });
-        if (verErr) throw verErr;
-
-        document.getElementById('mfa-enroll-code').value = '';
-        document.getElementById('mfa-enroll-area').style.display = 'none';
-        pendingEnrollFactorId = null;
-        await refreshMfaSettingsUI();
-        showToast('Application 2FAS activée avec succès !', 'success');
-      } catch (err) {
-        showToast('Code incorrect : ' + err.message, 'error');
-      }
-    });
-
-    window.unenrollTotpFactor = async function(factorId) {
-      if (!supabaseClient) return;
-      try {
-        const { error } = await supabaseClient.auth.mfa.unenroll({ factorId });
-        if (error) throw error;
-        await refreshMfaSettingsUI();
-        showToast('Double authentification 2FAS désactivée.', 'info');
-      } catch (err) {
-        showToast('Erreur : ' + err.message, 'error');
-      }
-    };
-
-    function renderAdminKPIs() {
-      const pending = reservationsList.filter(r => r.statut === 'en_attente').length;
-      const activeLoans = reservationsList.filter(r => r.statut === 'en_cours').length;
-      const overdueLoans = reservationsList.filter(r => isReservationOverdue(r)).length;
-      const totalUnits = materielList.reduce((acc, m) => acc + (m.quantite || 0), 0);
-
-      document.getElementById('admin-kpi-grid').innerHTML = `
-        <div class="kpi-card">
-          <div class="kpi-icon" style="background: var(--warning-bg); color: var(--warning);">
-            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-          </div>
-          <div>
-            <div class="kpi-value">${pending}</div>
-            <div class="kpi-label">Demandes en attente</div>
-          </div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-icon" style="background: var(--info-bg); color: var(--info);">
-            <svg class="icon" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
-          </div>
-          <div>
-            <div class="kpi-value">${activeLoans}</div>
-            <div class="kpi-label">Prêts en cours (sortis)</div>
-          </div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-icon" style="background: var(--danger-bg); color: var(--danger);">
-            <svg class="icon" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          </div>
-          <div>
-            <div class="kpi-value" style="${overdueLoans > 0 ? 'color:var(--danger);' : ''}">${overdueLoans}</div>
-            <div class="kpi-label">Retours en retard</div>
-          </div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-icon" style="background: var(--primary-light); color: var(--primary);">
-            <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-          </div>
+// ... existing code ... -->
           <div>
             <div class="kpi-value">${totalUnits}</div>
             <div class="kpi-label">Unités au parc matériel</div>
@@ -3253,1522 +2447,9 @@
       `;
     }
 
-    function checkAdminLockState() {
-      const lockScreen = document.getElementById('admin-lock-screen');
-      const content = document.getElementById('admin-content-wrapper');
-      const lockBtn = document.getElementById('btn-lock-admin');
-      const hasPin = Boolean(orgSettings.adminPin && orgSettings.adminPin.trim().length > 0);
-
-      if (!hasPin || isAdminUnlocked) {
-        lockScreen.style.display = 'none';
-        content.style.display = 'block';
-        lockBtn.style.display = hasPin ? 'inline-flex' : 'none';
-      } else {
-        lockScreen.style.display = 'block';
-        content.style.display = 'none';
-      }
-    }
-
-    document.getElementById('form-admin-unlock').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const entered = document.getElementById('admin-pin-input').value.trim();
-      if (entered === orgSettings.adminPin) {
-        isAdminUnlocked = true;
-        document.getElementById('admin-pin-input').value = '';
-        checkAdminLockState();
-        showToast('Espace administrateur déverrouillé.', 'success', 2500);
-      } else {
-        showToast('Code PIN incorrect.', 'error');
-      }
-    });
-
     function populateCalendarMaterielFilter() {
       const select = document.getElementById('cal-materiel-filter');
-      const currentVal = select.value;
-      const sorted = [...materielList].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
-      select.innerHTML = '<option value="ALL">Tout le matériel (Stock global)</option>' +
-        sorted.map(m => `<option value="${m.id}">${escapeHtml(m.nom)} (Stock : ${m.quantite})</option>`).join('');
-      if (materielList.some(m => m.id === currentVal)) select.value = currentVal;
-    }
-
-    function getDayAvailability(isoDate, selectedMatId = 'ALL') {
-      const targetItems = selectedMatId === 'ALL'
-        ? materielList
-        : materielList.filter(m => m.id === selectedMatId);
-
-      let totalStock = 0;
-      let totalRemaining = 0;
-      const itemBreakdown = [];
-
-      const dayReservations = reservationsList.filter(r => r.date_debut <= isoDate && r.date_fin >= isoDate);
-      const dayMaintenances = maintenancesList.filter(m => m.date_debut <= isoDate && m.date_fin >= isoDate);
-
-      for (const item of targetItems) {
-        let occupiedQty = 0;
-        for (const r of dayReservations) {
-          if (r.statut !== 'validee' && r.statut !== 'en_cours') continue;
-          const line = getReservationArticles(r).find(a => a.materiel_id === item.id);
-          if (line) occupiedQty += line.quantite_demandee;
-        }
-        for (const mnt of dayMaintenances) {
-          if (mnt.materiel_id === item.id) occupiedQty += mnt.quantite;
-        }
-        const remaining = Math.max(0, item.quantite - occupiedQty);
-        totalStock += item.quantite;
-        totalRemaining += remaining;
-        itemBreakdown.push({ item, occupiedQty, remaining });
-      }
-
-      const activeReservations = dayReservations.filter(r => {
-        if (!['en_attente', 'validee', 'en_cours'].includes(r.statut)) return false;
-        if (selectedMatId === 'ALL') return true;
-        return getReservationArticles(r).some(a => a.materiel_id === selectedMatId);
-      });
-
-      const pendingCount = activeReservations.filter(r => r.statut === 'en_attente').length;
-      return { totalStock, totalRemaining, pendingCount, itemBreakdown, activeReservations };
-    }
-
-    function renderCalendar() {
-      const grid = document.getElementById('calendar-grid');
-      const monthTitle = document.getElementById('cal-month-title');
-      const selectedMatId = document.getElementById('cal-materiel-filter').value;
-
-      const year = currentCalendarDate.getFullYear();
-      const month = currentCalendarDate.getMonth();
-      monthTitle.textContent = currentCalendarDate.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-
-      const firstDayOfMonth = new Date(year, month, 1);
-      const startOffset = (firstDayOfMonth.getDay() + 6) % 7;
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const todayIso = toIsoDate(new Date());
-
-      let html = '';
-      for (let i = 0; i < startOffset; i++) html += '<div class="cal-cell cal-empty"></div>';
-
-      for (let day = 1; day <= daysInMonth; day++) {
-        const isoDate = toIsoDate(new Date(year, month, day));
-        const stats = getDayAvailability(isoDate, selectedMatId);
-
-        let availClass = 'cal-avail-full';
-        if (stats.totalStock === 0 || stats.totalRemaining === 0) availClass = 'cal-avail-none';
-        else if (stats.totalRemaining < stats.totalStock) availClass = 'cal-avail-partial';
-
-        const isToday = isoDate === todayIso ? 'cal-today' : '';
-        const pendingHtml = stats.pendingCount > 0 ? `<span class="pending-pill">⏳ ${stats.pendingCount}</span>` : '';
-
-        html += `
-          <div class="cal-cell ${availClass} ${isToday}" onclick="openDayDetailModal('${isoDate}')">
-            <div class="cal-cell-top">
-              <span class="cal-day-num">${day}</span>
-              ${pendingHtml}
-            </div>
-            <div class="cal-stock-label">Dispo : ${stats.totalRemaining}/${stats.totalStock}</div>
-          </div>
-        `;
-      }
-
-      const remainder = (startOffset + daysInMonth) % 7;
-      if (remainder !== 0) {
-        for (let i = 0; i < 7 - remainder; i++) html += '<div class="cal-cell cal-empty"></div>';
-      }
-      grid.innerHTML = html;
-    }
-
-    function renderGanttCalendar() {
-      const container = document.getElementById('calendar-gantt-container');
-      const monthTitle = document.getElementById('cal-month-title');
-      const selectedMatId = document.getElementById('cal-materiel-filter').value;
-
-      const year = currentCalendarDate.getFullYear();
-      const month = currentCalendarDate.getMonth();
-      monthTitle.textContent = currentCalendarDate.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-      const items = selectedMatId === 'ALL'
-        ? [...materielList].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
-        : materielList.filter(m => m.id === selectedMatId);
-
-      let headerCells = '<th class="gantt-item-col">Équipement</th>';
-      for (let d = 1; d <= daysInMonth; d++) headerCells += `<th>${d}</th>`;
-
-      const bodyRows = items.map(item => {
-        let cells = `<td class="gantt-item-col">${escapeHtml(item.nom)} <span style="color:var(--text-muted); font-weight:500;">(${item.quantite})</span></td>`;
-        for (let d = 1; d <= daysInMonth; d++) {
-          const iso = toIsoDate(new Date(year, month, d));
-          const rem = getAvailableStockForPeriod(item.id, iso, iso);
-          const cls = rem === 0 ? 'gantt-cell-none' : (rem < item.quantite ? 'gantt-cell-partial' : 'gantt-cell-full');
-          cells += `<td class="${cls}" style="cursor:pointer;" onclick="openDayDetailModal('${iso}')" title="${escapeHtml(item.nom)} le ${formatDateFR(iso)} : ${rem}/${item.quantite} dispo">${rem}</td>`;
-        }
-        return `<tr>${cells}</tr>`;
-      }).join('');
-
-      container.innerHTML = `<table class="gantt-table"><thead><tr>${headerCells}</tr></thead><tbody>${bodyRows}</tbody></table>`;
-    }
-
-    window.openDayDetailModal = function(isoDate) {
-      const selectedMatId = document.getElementById('cal-materiel-filter').value;
-      const stats = getDayAvailability(isoDate, selectedMatId);
-      document.getElementById('day-detail-title').textContent = `Disponibilités au ${formatDateFR(isoDate)}`;
-
-      let bodyHtml = `
-        <h4 style="font-size: 0.95rem; margin-bottom: 10px;">Stock disponible par équipement</h4>
-        <div class="table-container" style="margin-bottom: 20px;">
-          <table class="data-table">
-            <thead>
-              <tr><th>Matériel</th><th>Catégorie</th><th>Stock total</th><th>Occupé / Maint.</th><th>Disponible</th></tr>
-            </thead>
-            <tbody>
-              ${stats.itemBreakdown.map(b => `
-                <tr>
-                  <td><strong>${escapeHtml(b.item.nom)}</strong></td>
-                  <td>${escapeHtml(b.item.categorie)}</td>
-                  <td>${b.item.quantite}</td>
-                  <td>${b.occupiedQty}</td>
-                  <td><span class="badge ${b.remaining > 0 ? 'badge-validee' : 'badge-refusee'}">${b.remaining} dispo</span></td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-        <h4 style="font-size: 0.95rem; margin-bottom: 10px;">Dossiers actifs ou en attente ce jour</h4>
-      `;
-
-      if (stats.activeReservations.length === 0) {
-        bodyHtml += `<p style="color: var(--text-muted); font-size: 0.9rem;">Aucune réservation active ou en attente à cette date.</p>`;
-      } else {
-        bodyHtml += `
-          <div class="table-container">
-            <table class="data-table">
-              <thead><tr><th>Équipements</th><th>Demandeur</th><th>Établissement</th><th>Période</th><th>Statut</th></tr></thead>
-              <tbody>
-                ${stats.activeReservations.map(r => {
-                  const artsHtml = getReservationArticles(r).map(a => {
-                    const mat = materielList.find(m => m.id === a.materiel_id);
-                    return `<li><span class="qty-pill">x${a.quantite_demandee}</span> ${mat ? escapeHtml(mat.nom) : 'Supprimé'}</li>`;
-                  }).join('');
-                  return `
-                    <tr>
-                      <td><ul class="res-articles-list">${artsHtml}</ul></td>
-                      <td>${escapeHtml(r.nom_demandeur)}</td>
-                      <td>${escapeHtml(r.etablissement)}</td>
-                      <td>${formatDateFR(r.date_debut)} → ${formatDateFR(r.date_fin)}</td>
-                      <td><span class="badge badge-${r.statut}">${formatStatutLabel(r.statut)}</span></td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
-          </div>
-        `;
-      }
-
-      document.getElementById('day-detail-body').innerHTML = bodyHtml;
-      openModal('modal-day-detail');
-    };
-
-    function renderMyReservations() {
-      const container = document.getElementById('my-reservations-results');
-      const q = (document.getElementById('my-res-query').value || '').trim().toLowerCase();
-      if (!q) {
-        container.innerHTML = '<div class="panel-card" style="text-align:center; color:var(--text-muted);">Saisissez votre adresse e-mail ou votre numéro de dossier ci-dessus pour afficher vos réservations.</div>';
-        return;
-      }
-
-      const matches = reservationsList.filter(r =>
-        (r.email_demandeur && r.email_demandeur.toLowerCase().includes(q)) ||
-        (r.id && r.id.toLowerCase().includes(q))
-      );
-
-      if (matches.length === 0) {
-        container.innerHTML = '<div class="panel-card" style="text-align:center; color:var(--text-muted);">Aucun dossier trouvé pour cette recherche.</div>';
-        return;
-      }
-
-      container.innerHTML = `
-        <div class="table-container">
-          <table class="data-table">
-            <thead>
-              <tr><th>Dossier</th><th>Équipements</th><th>Période</th><th>Statut</th><th>Actions</th></tr>
-            </thead>
-            <tbody>
-              ${matches.map(r => {
-                const artsHtml = getReservationArticles(r).map(a => {
-                  const mat = materielList.find(m => m.id === a.materiel_id);
-                  return `<li><span class="qty-pill">x${a.quantite_demandee}</span> ${mat ? escapeHtml(mat.nom) : 'Supprimé'}</li>`;
-                }).join('');
-                return `
-                  <tr>
-                    <td style="font-family:monospace; font-weight:700;">${escapeHtml(r.id.toUpperCase())}</td>
-                    <td><ul class="res-articles-list">${artsHtml}</ul></td>
-                    <td>${formatDateFR(r.date_debut)} → ${formatDateFR(r.date_fin)}<br><small style="color:var(--text-muted);">${formatSlotLabel(r.creneau)}</small></td>
-                    <td><span class="badge badge-${r.statut}">${formatStatutLabel(r.statut)}</span></td>
-                    <td>
-                      <div class="action-group">
-                        <button class="btn btn-secondary btn-sm" onclick="downloadReservationIcs('${r.id}')">📅 Agenda (.ics)</button>
-                        ${r.statut === 'en_attente' ? `<button class="btn btn-danger btn-sm" onclick="cancelMyReservation('${r.id}')">Annuler la demande</button>` : ''}
-                      </div>
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
-    }
-
-    window.cancelMyReservation = async function(resId) {
-      const idx = reservationsList.findIndex(r => r.id === resId && r.statut === 'en_attente');
-      if (idx === -1) return;
-      try {
-        await dbDeleteReservation(resId);
-        reservationsList.splice(idx, 1);
-        saveToStorage();
-        renderMyReservations();
-        refreshAllViews();
-        showToast('Votre demande en attente a été annulée.', 'info');
-      } catch (err) {
-        showToast('Erreur lors de l\'annulation : ' + err.message, 'error');
-      }
-    };
-
-    function formatStatutLabel(statut) {
-      const map = {
-        en_attente: 'En attente',
-        validee: 'Validée (À retirer)',
-        en_cours: 'En cours de prêt',
-        restituee: 'Restituée',
-        refusee: 'Refusée'
-      };
-      return map[statut] || statut;
-    }
-
-    function renderAdminReservations() {
-      const tbody = document.getElementById('admin-reservations-tbody');
-      const statusFilter = document.getElementById('admin-status-filter').value;
-
-      const filtered = reservationsList.filter(r => {
-        if (statusFilter === 'ALL') return true;
-        if (statusFilter === 'retard') return isReservationOverdue(r);
-        return r.statut === statusFilter;
-      });
-
-      if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:28px;">Aucune demande dans cette catégorie.</td></tr>';
-        return;
-      }
-
-      tbody.innerHTML = filtered.map(r => {
-        const arts = getReservationArticles(r);
-        const overdue = isReservationOverdue(r);
-        const artsHtml = arts.map(a => {
-          const mat = materielList.find(m => m.id === a.materiel_id);
-          const matName = mat ? escapeHtml(mat.nom) : '<em>Matériel supprimé</em>';
-          const serialsHtml = (a.serials_assigned && a.serials_assigned.length > 0)
-            ? a.serials_assigned.map(s => `<span class="serial-tag">${escapeHtml(s)}</span>`).join(' ')
-            : '';
-          return `<li><span class="qty-pill">x${a.quantite_demandee}</span> <strong>${matName}</strong> ${serialsHtml}</li>`;
-        }).join('');
-
-        const motifHtml = r.motif
-          ? `<div style="font-size:0.77rem; color:var(--text-muted); margin-top:4px;">📝 ${escapeHtml(r.motif)}</div>`
-          : '';
-
-        return `
-          <tr class="${overdue ? 'row-overdue' : ''}">
-            <td style="font-family: monospace; font-size: 0.78rem; color: var(--text-muted);">${escapeHtml(r.id.toUpperCase())}</td>
-            <td>
-              <ul class="res-articles-list">${artsHtml}</ul>
-              ${motifHtml}
-            </td>
-            <td>
-              <div style="font-weight: 600;">${escapeHtml(r.nom_demandeur)}</div>
-              <div style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(r.email_demandeur)}</div>
-            </td>
-            <td>${escapeHtml(r.etablissement)}</td>
-            <td style="white-space:nowrap;">
-              <div>${formatDateFR(r.date_debut)} → ${formatDateFR(r.date_fin)}</div>
-              <div style="font-size:0.75rem; color:var(--text-muted);">${formatSlotLabel(r.creneau)}</div>
-              ${overdue ? '<span class="badge-retard">EN RETARD</span>' : ''}
-            </td>
-            <td><span class="badge badge-${r.statut}">${formatStatutLabel(r.statut)}</span></td>
-            <td>
-              <div class="action-group">
-                ${r.statut === 'en_attente' ? `
-                  <button class="btn btn-success btn-sm" onclick="handleReservationStatus('${r.id}', 'validee')">Valider</button>
-                  <button class="btn btn-danger btn-sm" onclick="handleReservationStatus('${r.id}', 'refusee')">Refuser</button>
-                ` : ''}
-                ${r.statut === 'validee' ? `
-                  <button class="btn btn-primary btn-sm" onclick="openCheckoutModal('${r.id}')">Remettre matériel</button>
-                  <button class="btn btn-danger btn-sm" onclick="handleReservationStatus('${r.id}', 'refusee')">Annuler</button>
-                ` : ''}
-                ${r.statut === 'en_cours' ? `
-                  <button class="btn btn-success btn-sm" onclick="openCheckinModal('${r.id}')">Contrôle retour</button>
-                ` : ''}
-                <button class="btn btn-secondary btn-sm" onclick="openLoanSheet('${r.id}')">Fiche A4</button>
-                <button class="btn btn-secondary btn-sm" onclick="downloadReservationIcs('${r.id}')" title="Exporter vers Agenda (.ics)">.ics</button>
-                <button class="btn btn-secondary btn-sm" onclick="duplicateReservation('${r.id}')" title="Dupliquer ce dossier">Dupliquer</button>
-              </div>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function checkStockConflict(reservation) {
-      const targetArticles = getReservationArticles(reservation);
-      if (targetArticles.length === 0) {
-        return { conflict: true, message: 'Ce dossier ne contient aucun équipement valide.' };
-      }
-
-      for (const line of targetArticles) {
-        const item = materielList.find(m => m.id === line.materiel_id);
-        if (!item) {
-          return { conflict: true, message: 'Un équipement de ce dossier a été supprimé de l\'inventaire.' };
-        }
-        const avail = getAvailableStockForPeriod(
-          line.materiel_id,
-          reservation.date_debut,
-          reservation.date_fin,
-          reservation.creneau || 'journee',
-          reservation.id
-        );
-        if (line.quantite_demandee > avail) {
-          return {
-            conflict: true,
-            message: `Conflit sur « ${item.nom} » : ${avail} unité(s) disponible(s) sur cette période pour ${line.quantite_demandee} demandée(s).`
-          };
-        }
-      }
-      return { conflict: false };
-    }
-
-    window.handleReservationStatus = async function(reservationId, newStatus) {
-      const reservation = reservationsList.find(r => r.id === reservationId);
-      if (!reservation) return;
-
-      if (newStatus === 'validee') {
-        const check = checkStockConflict(reservation);
-        if (check.conflict) {
-          showToast(check.message, 'error', 6500);
-          return;
-        }
-      }
-
-      try {
-        await dbUpdateReservation(reservationId, { statut: newStatus });
-        reservation.statut = newStatus;
-        saveToStorage();
-        showToast(`Statut mis à jour : ${formatStatutLabel(newStatus)}.`, 'success');
-        refreshAllViews();
-      } catch (err) {
-        showToast('Erreur de mise à jour : ' + err.message, 'error');
-      }
-    };
-
-    window.duplicateReservation = async function(resId) {
-      const orig = reservationsList.find(r => r.id === resId);
-      if (!orig) return;
-      const copy = JSON.parse(JSON.stringify(orig));
-      copy.id = generateId('res');
-      copy.statut = 'en_attente';
-      copy.signature_data = '';
-      copy.created_at = new Date().toISOString();
-      copy.articles.forEach(a => delete a.serials_assigned);
-      try {
-        await dbInsertReservations([copy]);
-        reservationsList.unshift(copy);
-        saveToStorage();
-        refreshAllViews();
-        showToast('Dossier dupliqué (placé en attente).', 'success');
-      } catch (err) {
-        showToast('Erreur duplication : ' + err.message, 'error');
-      }
-    };
-
-    // Modale de remise de matériel (Sortie + Signature tactile)
-    window.openCheckoutModal = function(resId) {
-      const r = reservationsList.find(res => res.id === resId);
-      if (!r) return;
-      document.getElementById('checkout-res-id').value = r.id;
-      const container = document.getElementById('checkout-items-container');
-      const arts = getReservationArticles(r);
-
-      container.innerHTML = arts.map((a, idx) => {
-        const mat = materielList.find(m => m.id === a.materiel_id);
-        if (!mat) return '';
-        const serials = mat.serials || [];
-        let serialSelectorHtml = '';
-        if (serials.length > 0) {
-          serialSelectorHtml = `
-            <div style="margin-top:8px;">
-              <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:4px;">Sélectionnez les numéros de série remis (${a.quantite_demandee} requis) :</div>
-              <div style="display:flex; flex-wrap:wrap; gap:6px;">
-                ${serials.map((s, sIdx) => `
-                  <label style="display:inline-flex; align-items:center; gap:4px; background:var(--bg-subtle); border:1px solid var(--border); padding:4px 8px; border-radius:6px; font-size:0.8rem; cursor:pointer;">
-                    <input type="checkbox" name="chk-serial-${idx}" value="${escapeHtml(s)}" ${sIdx < a.quantite_demandee ? 'checked' : ''} />
-                    <span style="font-family:monospace;">${escapeHtml(s)}</span>
-                  </label>
-                `).join('')}
-              </div>
-            </div>
-          `;
-        }
-        return `
-          <div style="border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
-            <div style="font-weight:700;">${escapeHtml(mat.nom)} <span class="qty-pill">x${a.quantite_demandee}</span></div>
-            ${serialSelectorHtml}
-          </div>
-        `;
-      }).join('');
-
-      openModal('modal-checkout');
-      setTimeout(initCheckoutSigPad, 50);
-    };
-
-    function initCheckoutSigPad() {
-      const canvas = document.getElementById('checkout-sig-canvas');
-      if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      canvas.width = rect.width || 500;
-      canvas.height = 140;
-      const ctx = canvas.getContext('2d');
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = 'round';
-      checkoutSignatureData = '';
-
-      let drawing = false;
-      const getPos = (e) => {
-        const r = canvas.getBoundingClientRect();
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-        return { x: clientX - r.left, y: clientY - r.top };
-      };
-      const start = (e) => { drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
-      const move = (e) => { if (!drawing) return; e.preventDefault(); const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); checkoutSignatureData = canvas.toDataURL(); };
-      const end = () => { drawing = false; };
-
-      canvas.onmousedown = start;
-      canvas.onmousemove = move;
-      window.onmouseup = end;
-      canvas.ontouchstart = start;
-      canvas.ontouchmove = move;
-      canvas.ontouchend = end;
-    }
-
-    document.getElementById('btn-clear-checkout-sig').addEventListener('click', initCheckoutSigPad);
-
-    document.getElementById('form-checkout').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const resId = document.getElementById('checkout-res-id').value;
-      const r = reservationsList.find(res => res.id === resId);
-      if (!r) return;
-
-      const arts = getReservationArticles(r);
-      arts.forEach((a, idx) => {
-        const checked = Array.from(document.querySelectorAll(`input[name="chk-serial-${idx}"]:checked`)).map(cb => cb.value);
-        if (checked.length > 0) {
-          a.serials_assigned = checked;
-        }
-      });
-
-      const sig = checkoutSignatureData || r.signature_data || '';
-      try {
-        await dbUpdateReservation(resId, {
-          articles: arts,
-          signature_data: sig,
-          statut: 'en_cours'
-        });
-        if (checkoutSignatureData) r.signature_data = checkoutSignatureData;
-        r.statut = 'en_cours';
-        saveToStorage();
-        closeModal('modal-checkout');
-        refreshAllViews();
-        showToast('Sortie du matériel enregistrée (« En cours de prêt »).', 'success');
-      } catch (err) {
-        showToast('Erreur lors de la sortie : ' + err.message, 'error');
-      }
-    });
-
-    // Modale de contrôle de retour (Check-in)
-    window.openCheckinModal = function(resId) {
-      const r = reservationsList.find(res => res.id === resId);
-      if (!r) return;
-      document.getElementById('checkin-res-id').value = r.id;
-      document.getElementById('checkin-condition').value = 'ok';
-      document.getElementById('checkin-damage-fields').style.display = 'none';
-      document.getElementById('checkin-notes').value = '';
-
-      const arts = getReservationArticles(r);
-      document.getElementById('checkin-summary').innerHTML = `Dossier <strong>${escapeHtml(r.id.toUpperCase())}</strong> — Emprunteur : <strong>${escapeHtml(r.nom_demandeur)}</strong>`;
-      document.getElementById('checkin-damaged-mat').innerHTML = arts.map(a => {
-        const mat = materielList.find(m => m.id === a.materiel_id);
-        return mat ? `<option value="${mat.id}">${escapeHtml(mat.nom)}</option>` : '';
-      }).join('');
-      openModal('modal-checkin');
-    };
-
-    document.getElementById('checkin-condition').addEventListener('change', (e) => {
-      document.getElementById('checkin-damage-fields').style.display = e.target.value === 'damaged' ? 'block' : 'none';
-    });
-
-    document.getElementById('form-checkin').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const resId = document.getElementById('checkin-res-id').value;
-      const r = reservationsList.find(res => res.id === resId);
-      if (!r) return;
-
-      const cond = document.getElementById('checkin-condition').value;
-      try {
-        if (cond === 'damaged') {
-          const matId = document.getElementById('checkin-damaged-mat').value;
-          const qty = parseInt(document.getElementById('checkin-damaged-qty').value, 10) || 1;
-          const days = parseInt(document.getElementById('checkin-damaged-days').value, 10) || 7;
-          const notes = document.getElementById('checkin-notes').value.trim() || 'Incident signalé au retour';
-          const today = new Date();
-
-          const newMaint = {
-            id: generateId('mnt'),
-            materiel_id: matId,
-            quantite: qty,
-            date_debut: toIsoDate(today),
-            date_fin: addDaysIso(today, days),
-            motif: `[Retour ${r.id.toUpperCase()}] ${notes}`
-          };
-          await dbInsertMaintenance(newMaint);
-          maintenancesList.unshift(newMaint);
-        }
-
-        await dbUpdateReservation(resId, { statut: 'restituee' });
-        r.statut = 'restituee';
-        saveToStorage();
-        closeModal('modal-checkin');
-        refreshAllViews();
-        showToast(cond === 'damaged' ? 'Restitution validée et équipement placé en maintenance.' : 'Matériel restitué et remis en stock.', 'success');
-      } catch (err) {
-        showToast('Erreur lors du retour : ' + err.message, 'error');
-      }
-    });
-
-    // Export CSV & Agenda (.ics)
-    document.getElementById('btn-export-csv').addEventListener('click', () => {
-      const statusFilter = document.getElementById('admin-status-filter').value;
-      const filtered = reservationsList.filter(r => {
-        if (statusFilter === 'ALL') return true;
-        if (statusFilter === 'retard') return isReservationOverdue(r);
-        return r.statut === statusFilter;
-      });
-      if (filtered.length === 0) {
-        showToast('Aucune réservation à exporter.', 'warning');
-        return;
-      }
-      const headers = ['Dossier ID', 'Matériel', 'Catégorie', 'Quantité', 'Séries', 'Demandeur', 'Email', 'Établissement', 'Début', 'Fin', 'Créneau', 'Motif', 'Statut'];
-      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const rows = [];
-      for (const r of filtered) {
-        for (const a of getReservationArticles(r)) {
-          const mat = materielList.find(m => m.id === a.materiel_id);
-          rows.push([
-            r.id, mat ? mat.nom : 'Supprimé', mat ? mat.categorie : '', a.quantite_demandee,
-            (a.serials_assigned || []).join(', '), r.nom_demandeur, r.email_demandeur, r.etablissement,
-            formatDateFR(r.date_debut), formatDateFR(r.date_fin), formatSlotLabel(r.creneau), r.motif || '', formatStatutLabel(r.statut)
-          ].map(esc).join(';'));
-        }
-      }
-      const blob = new Blob(['\uFEFF' + [headers.join(';'), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `reservations_unss60_${toIsoDate(new Date())}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-      showToast('Export CSV téléchargé.', 'success');
-    });
-
-    window.downloadReservationIcs = function(resId) {
-      const r = reservationsList.find(res => res.id === resId);
-      if (!r) return;
-      const itemsText = getReservationArticles(r).map(a => {
-        const mat = materielList.find(m => m.id === a.materiel_id);
-        return `${a.quantite_demandee}x ${mat ? mat.nom : 'Équipement'}`;
-      }).join(', ');
-
-      const dtStart = r.date_debut.replace(/-/g, '');
-      const endObj = new Date(r.date_fin + 'T00:00:00');
-      endObj.setDate(endObj.getDate() + 1);
-      const dtEnd = toIsoDate(endObj).replace(/-/g, '');
-
-      const ics = [
-        'BEGIN:VCALENDAR',
-        'VERSION:2.0',
-        'PRODID:-//UNSS60 Parc Materiel//FR',
-        'BEGIN:VEVENT',
-        `UID:${r.id}@unss60`,
-        `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z`,
-        `DTSTART;VALUE=DATE:${dtStart}`,
-        `DTEND;VALUE=DATE:${dtEnd}`,
-        `SUMMARY:Prêt matériel UNSS60 (${r.etablissement})`,
-        `DESCRIPTION:Dossier ${r.id.toUpperCase()} - Emprunteur : ${r.nom_demandeur} - Matériel : ${itemsText}`,
-        'END:VEVENT',
-        'END:VCALENDAR'
-      ].join('\r\n');
-
-      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `pret_${r.id}.ics`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    };
-
-    // Fiche de prêt A4
-    window.openLoanSheet = function(reservationId) {
-      const r = reservationsList.find(res => res.id === reservationId);
-      if (!r) return;
-      const arts = getReservationArticles(r);
-      const dossierRef = r.id.toUpperCase();
-      const todayStr = formatDateFR(toIsoDate(new Date()));
-
-      const logoHtml = orgSettings.orgLogo
-        ? `<img src="${escapeHtml(orgSettings.orgLogo)}" alt="Logo" class="loan-org-logo" />`
-        : '';
-
-      const itemsRowsHtml = arts.map(a => {
-        const mat = materielList.find(m => m.id === a.materiel_id);
-        const serialStr = (a.serials_assigned && a.serials_assigned.length > 0)
-          ? `<div style="font-size:0.78rem; color:#475569; font-family:monospace;">Séries : ${a.serials_assigned.map(escapeHtml).join(', ')}</div>`
-          : '';
-        const kitStr = (mat && mat.description)
-          ? `<div style="font-size:0.76rem; color:#475569;">Inclus : ${escapeHtml(mat.description)}</div>`
-          : '';
-        return `
-          <tr>
-            <td><strong>${mat ? escapeHtml(mat.nom) : 'Matériel supprimé'}</strong>${kitStr}${serialStr}</td>
-            <td>${mat ? escapeHtml(mat.categorie) : '-'}</td>
-            <td style="text-align: center; font-weight: bold;">${a.quantite_demandee}</td>
-            <td></td>
-          </tr>
-        `;
-      }).join('');
-
-      const borrowerSigHtml = r.signature_data
-        ? `<img src="${r.signature_data}" alt="Signature emprunteur" style="max-height:68px; max-width:100%; object-fit:contain;" />`
-        : `<span style="font-size: 0.75rem; color: #64748b;">Précédée de la mention « Lu et approuvé »</span>`;
-
-      const sheetHtml = `
-        <div class="loan-sheet">
-          <div class="loan-header">
-            <div class="loan-org-brand">
-              ${logoHtml}
-              <div>
-                <div class="loan-title">${escapeHtml(orgSettings.orgName)}</div>
-                <div style="font-size: 0.85rem; color: #334155;">${escapeHtml(orgSettings.orgAddress)}</div>
-              </div>
-            </div>
-            <div class="loan-meta">
-              <div><strong>FICHE DE PRÊT N° :</strong> ${dossierRef}</div>
-              <div><strong>Éditée le :</strong> ${todayStr}</div>
-              <div><strong>Statut :</strong> ${formatStatutLabel(r.statut)}</div>
-            </div>
-          </div>
-
-          <div class="loan-grid-info">
-            <div class="loan-box">
-              <h4>Emprunteur & Structure</h4>
-              <div><strong>Nom :</strong> ${escapeHtml(r.nom_demandeur)}</div>
-              <div><strong>E-mail :</strong> ${escapeHtml(r.email_demandeur)}</div>
-              <div><strong>Établissement :</strong> ${escapeHtml(r.etablissement)}</div>
-              ${r.motif ? `<div><strong>Motif :</strong> ${escapeHtml(r.motif)}</div>` : ''}
-            </div>
-            <div class="loan-box">
-              <h4>Période de mise à disposition</h4>
-              <div><strong>Date de retrait :</strong> ${formatDateFR(r.date_debut)}</div>
-              <div><strong>Date de restitution prévue :</strong> ${formatDateFR(r.date_fin)}</div>
-              <div><strong>Créneau horaire :</strong> ${formatSlotLabel(r.creneau)}</div>
-              <div><strong>Restitution effective le :</strong> ____ / ____ / 20____</div>
-            </div>
-          </div>
-
-          <table class="loan-table">
-            <thead>
-              <tr>
-                <th>Désignation du matériel & accessoires</th>
-                <th>Catégorie</th>
-                <th style="width: 80px; text-align: center;">Quantité</th>
-                <th style="width: 140px;">Observations</th>
-              </tr>
-            </thead>
-            <tbody>${itemsRowsHtml}</tbody>
-          </table>
-
-          <div class="loan-checks">
-            <div style="margin-bottom: 8px;">
-              <strong>État au départ (Retrait) :</strong>
-              &nbsp;&nbsp;☐ Complet &nbsp;&nbsp;☐ Bon état de fonctionnement &nbsp;&nbsp;☐ Accessoires / câbles vérifiés
-            </div>
-            <div>
-              <strong>État au retour (Restitution) :</strong>
-              &nbsp;&nbsp;☐ Complet &nbsp;&nbsp;☐ Bon état &nbsp;&nbsp;☐ Anomalie / casse constatée : __________________________
-            </div>
-          </div>
-
-          <p style="font-size: 0.78rem; color: #334155;">${escapeHtml(orgSettings.orgTerms)}</p>
-
-          <div class="loan-signatures">
-            <div class="sig-box">
-              <strong>Signature de l'emprunteur</strong>
-              ${borrowerSigHtml}
-            </div>
-            <div class="sig-box">
-              <strong>Visa du responsable du parc matériel</strong>
-              <span style="font-size: 0.75rem; color: #64748b;">Cachet et signature</span>
-            </div>
-          </div>
-        </div>
-      `;
-
-      document.getElementById('loan-preview-container').innerHTML = sheetHtml;
-      document.getElementById('print-sheet-wrapper').innerHTML = sheetHtml;
-      openModal('modal-loan-preview');
-    };
-
-    document.getElementById('btn-trigger-print').addEventListener('click', () => window.print());
-
-    // QR Codes & Scanner Caméra
-    window.openQrModal = function(singleMatId = null) {
-      const items = singleMatId ? materielList.filter(m => m.id === singleMatId) : materielList;
-      const container = document.getElementById('qr-preview-container');
-      document.getElementById('modal-qr-title').textContent = singleMatId ? 'Étiquettes QR Code de l\'équipement' : 'Planche complète des étiquettes QR Codes';
-
-      const cardsData = [];
-      for (const item of items) {
-        const serials = (item.serials && item.serials.length > 0) ? item.serials : [`LOT-${item.id.toUpperCase()}`];
-        serials.forEach((ser, idx) => {
-          cardsData.push({
-            domId: `qr-code-${item.id}-${idx}`,
-            nom: item.nom,
-            categorie: item.categorie,
-            serial: ser,
-            payload: `UNSS60|${item.id}|${ser}`
-          });
-        });
-      }
-
-      container.innerHTML = `<div class="qr-grid">${cardsData.map(c => `
-        <div class="qr-label-card">
-          <div style="font-size:0.7rem; font-weight:700; color:#4f46e5;">${escapeHtml(orgSettings.orgName)}</div>
-          <div class="qr-box" id="${c.domId}"></div>
-          <div class="qr-label-title">${escapeHtml(c.nom)}</div>
-          <div class="qr-label-serial">${escapeHtml(c.serial)}</div>
-        </div>
-      `).join('')}</div>`;
-
-      openModal('modal-qr');
-
-      setTimeout(() => {
-        cardsData.forEach(c => {
-          const el = document.getElementById(c.domId);
-          if (el && window.QRCode) {
-            el.innerHTML = '';
-            new QRCode(el, { text: c.payload, width: 110, height: 110 });
-          }
-        });
-      }, 40);
-    };
-
-    document.getElementById('btn-print-all-qr').addEventListener('click', () => openQrModal(null));
-    document.getElementById('btn-print-qr').addEventListener('click', () => {
-      document.getElementById('print-sheet-wrapper').innerHTML = document.getElementById('qr-preview-container').innerHTML;
-      window.print();
-    });
-
-    function stopQrScanner() {
-      if (scannerAnimFrame) cancelAnimationFrame(scannerAnimFrame);
-      scannerAnimFrame = null;
-      if (scannerStream) {
-        scannerStream.getTracks().forEach(t => t.stop());
-        scannerStream = null;
-      }
-    }
-
-    function handleQrLookup(rawText) {
-      const code = (rawText || '').trim();
-      if (!code) return;
-
-      let mat = null;
-      let serialFound = '';
-      if (code.startsWith('UNSS60|')) {
-        const parts = code.split('|');
-        mat = materielList.find(m => m.id === parts[1]);
-        serialFound = parts[2] || '';
-      } else {
-        mat = materielList.find(m =>
-          m.id.toLowerCase() === code.toLowerCase() ||
-          (m.serials && m.serials.some(s => s.toLowerCase() === code.toLowerCase()))
-        );
-        serialFound = code;
-      }
-
-      if (mat) {
-        stopQrScanner();
-        closeModal('modal-scanner');
-        openEquipmentHistory(mat.id, serialFound);
-      } else {
-        showToast(`Aucun équipement trouvé pour le code « ${code} ».`, 'warning');
-      }
-    }
-
-    document.getElementById('btn-open-scanner').addEventListener('click', async () => {
-      openModal('modal-scanner');
-      const video = document.getElementById('qr-video');
-      const canvas = document.getElementById('qr-scan-canvas');
-      const statusEl = document.getElementById('scanner-status');
-
-      try {
-        scannerStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        video.srcObject = scannerStream;
-        await video.play();
-        const ctx = canvas.getContext('2d');
-
-        const tick = () => {
-          if (!scannerStream) return;
-          if (video.readyState === video.HAVE_ENOUGH_DATA && window.jsQR) {
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            const qr = jsQR(imageData.data, imageData.width, imageData.height);
-            if (qr && qr.data) {
-              handleQrLookup(qr.data);
-              return;
-            }
-          }
-          scannerAnimFrame = requestAnimationFrame(tick);
-        };
-        scannerAnimFrame = requestAnimationFrame(tick);
-      } catch (err) {
-        statusEl.textContent = 'Caméra indisponible ou non autorisée. Utilisez la saisie manuelle ci-dessous.';
-      }
-    });
-
-    document.getElementById('btn-close-scanner').addEventListener('click', () => {
-      stopQrScanner();
-      closeModal('modal-scanner');
-    });
-
-    document.getElementById('form-manual-qr').addEventListener('submit', (e) => {
-      e.preventDefault();
-      handleQrLookup(document.getElementById('manual-qr-input').value);
-    });
-
-    // Journal de vie d'un équipement
-    window.openEquipmentHistory = function(matId, highlightSerial = '') {
-      const mat = materielList.find(m => m.id === matId);
-      if (!mat) return;
-      document.getElementById('history-modal-title').textContent = `Fiche de vie : ${mat.nom}${highlightSerial ? ` (${highlightSerial})` : ''}`;
-
-      const linkedRes = reservationsList.filter(r =>
-        getReservationArticles(r).some(a => a.materiel_id === matId)
-      );
-      const linkedMaint = maintenancesList.filter(m => m.materiel_id === matId);
-
-      document.getElementById('history-modal-body').innerHTML = `
-        <div style="margin-bottom:16px; display:flex; gap:12px; flex-wrap:wrap;">
-          <span class="badge badge-validee">Stock total : ${mat.quantite}</span>
-          <span class="badge badge-en_cours">${linkedRes.length} emprunt(s) enregistré(s)</span>
-          <span class="badge badge-refusee">${linkedMaint.length} maintenance(s)</span>
-        </div>
-        <h4 style="font-size:0.95rem; margin-bottom:8px;">Historique des prêts</h4>
-        <div class="table-container" style="margin-bottom:18px;">
-          <table class="data-table">
-            <thead><tr><th>Période</th><th>Emprunteur</th><th>Établissement</th><th>Qté / Séries</th><th>Statut</th></tr></thead>
-            <tbody>
-              ${linkedRes.length === 0 ? '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Aucun emprunt enregistré.</td></tr>' : linkedRes.map(r => {
-                const line = getReservationArticles(r).find(a => a.materiel_id === matId);
-                return `
-                  <tr>
-                    <td>${formatDateFR(r.date_debut)} → ${formatDateFR(r.date_fin)}</td>
-                    <td>${escapeHtml(r.nom_demandeur)}</td>
-                    <td>${escapeHtml(r.etablissement)}</td>
-                    <td>x${line ? line.quantite_demandee : 1} ${(line && line.serials_assigned) ? `(${line.serials_assigned.join(', ')})` : ''}</td>
-                    <td><span class="badge badge-${r.statut}">${formatStatutLabel(r.statut)}</span></td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-        <h4 style="font-size:0.95rem; margin-bottom:8px;">Historique des maintenances & incidents</h4>
-        <div class="table-container">
-          <table class="data-table">
-            <thead><tr><th>Période</th><th>Qté</th><th>Motif</th></tr></thead>
-            <tbody>
-              ${linkedMaint.length === 0 ? '<tr><td colspan="3" style="text-align:center; color:var(--text-muted);">Aucune maintenance enregistrée.</td></tr>' : linkedMaint.map(m => `
-                <tr>
-                  <td>${formatDateFR(m.date_debut)} → ${formatDateFR(m.date_fin)}</td>
-                  <td>${m.quantite}</td>
-                  <td>${escapeHtml(m.motif)}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
-      openModal('modal-history');
-    };
-
-    // Inventaire Admin
-    function renderAdminInventory() {
-      const tbody = document.getElementById('admin-inventory-tbody');
-      document.getElementById('inventory-count').textContent = materielList.length;
-
-      if (materielList.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:28px;">Aucun équipement enregistré.</td></tr>';
-        return;
-      }
-
-      const sorted = [...materielList].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
-      tbody.innerHTML = sorted.map(m => {
-        const imgSrc = m.photo_url ? escapeHtml(m.photo_url) : FALLBACK_IMG;
-        const serialsHtml = (m.serials && m.serials.length > 0)
-          ? m.serials.map(s => `<span class="serial-tag">${escapeHtml(s)}</span>`).join(' ')
-          : '<span style="color:var(--text-muted); font-size:0.78rem;">Non numéroté</span>';
-
-        return `
-          <tr>
-            <td><img src="${imgSrc}" alt="" style="width:52px; height:38px; object-fit:cover; border-radius:6px; border:1px solid var(--border);" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" /></td>
-            <td>
-              <strong>${escapeHtml(m.nom)}</strong>
-              ${m.description ? `<div style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(m.description)}</div>` : ''}
-            </td>
-            <td>${escapeHtml(m.categorie)}</td>
-            <td><strong>${m.quantite}</strong></td>
-            <td>${serialsHtml}</td>
-            <td>
-              <div class="action-group">
-                <button class="btn btn-secondary btn-sm" onclick="openEquipmentHistory('${m.id}')" title="Journal de vie">📜 Vie</button>
-                <button class="btn btn-secondary btn-sm" onclick="openQrModal('${m.id}')" title="Imprimer QR Code">QR</button>
-                <button class="btn btn-secondary btn-sm" onclick="openEditMaterielModal('${m.id}')">Modifier</button>
-                <button class="btn btn-danger btn-sm" onclick="deleteMateriel('${m.id}', this)">Supprimer</button>
-              </div>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    // CRUD Matériel
-    document.getElementById('btn-open-add-materiel').addEventListener('click', () => {
-      document.getElementById('form-materiel').reset();
-      document.getElementById('mat-id').value = '';
-      document.getElementById('modal-materiel-title').textContent = 'Ajouter un matériel';
-      openModal('modal-materiel');
-    });
-
-    window.openEditMaterielModal = function(id) {
-      const item = materielList.find(m => m.id === id);
-      if (!item) return;
-      document.getElementById('form-materiel').reset();
-      document.getElementById('mat-id').value = item.id;
-      document.getElementById('mat-nom').value = item.nom;
-      document.getElementById('mat-categorie').value = item.categorie;
-      document.getElementById('mat-quantite').value = item.quantite;
-      document.getElementById('mat-description').value = item.description || '';
-      document.getElementById('mat-serials').value = (item.serials || []).join(', ');
-      document.getElementById('mat-photo-url').value = item.photo_url && !item.photo_url.startsWith('data:') ? item.photo_url : '';
-      document.getElementById('modal-materiel-title').textContent = 'Modifier le matériel';
-      openModal('modal-materiel');
-    };
-
-    document.getElementById('form-materiel').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const id = document.getElementById('mat-id').value;
-      const nom = document.getElementById('mat-nom').value.trim();
-      const categorie = document.getElementById('mat-categorie').value.trim();
-      const quantite = parseInt(document.getElementById('mat-quantite').value, 10);
-      const description = document.getElementById('mat-description').value.trim();
-      const serialsRaw = document.getElementById('mat-serials').value.trim();
-      const serials = serialsRaw ? serialsRaw.split(',').map(s => s.trim()).filter(Boolean) : [];
-      const fileInput = document.getElementById('mat-photo-file');
-      const urlInput = document.getElementById('mat-photo-url').value.trim();
-
-      const existing = id ? materielList.find(m => m.id === id) : null;
-      let photoUrl = urlInput || (existing ? existing.photo_url : '');
-
-      try {
-        if (fileInput.files && fileInput.files.length > 0) {
-          photoUrl = await readAndResizeImage(fileInput.files[0]);
-        }
-        if (existing) {
-          Object.assign(existing, { nom, categorie, quantite, description, serials, photo_url: photoUrl });
-          await dbUpsertMateriel(existing);
-          showToast('Matériel mis à jour.', 'success');
-        } else {
-          const newItem = { id: generateId('mat'), nom, categorie, quantite, description, serials, photo_url: photoUrl };
-          await dbUpsertMateriel(newItem);
-          materielList.push(newItem);
-          showToast('Nouveau matériel ajouté.', 'success');
-        }
-        saveToStorage();
-        closeModal('modal-materiel');
-        refreshAllViews();
-      } catch (err) {
-        showToast('Erreur : ' + err.message, 'error');
-      }
-    });
-
-    window.deleteMateriel = async function(id, btnEl) {
-      if (btnEl.dataset.confirmed !== 'true') {
-        btnEl.dataset.confirmed = 'true';
-        btnEl.textContent = 'Confirmer ?';
-        setTimeout(() => { if (btnEl) { btnEl.dataset.confirmed = 'false'; btnEl.textContent = 'Supprimer'; } }, 3500);
-        return;
-      }
-      try {
-        await dbDeleteMateriel(id);
-        materielList = materielList.filter(m => m.id !== id);
-        cartItems = cartItems.filter(c => c.materiel_id !== id);
-        maintenancesList = maintenancesList.filter(mnt => mnt.materiel_id !== id);
-        saveToStorage();
-        showToast('Équipement supprimé.', 'success');
-        refreshAllViews();
-      } catch (err) {
-        showToast('Erreur suppression : ' + err.message, 'error');
-      }
-    };
-
-    // =========================================================================
-    // PACKS, MAINTENANCES, EMPRUNTEURS, STATISTIQUES & PARAMÈTRES
-    // =========================================================================
-    function renderAdminPacks() {
-      const tbody = document.getElementById('admin-packs-tbody');
-      if (packsList.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:var(--text-muted); padding:24px;">Aucun pack configuré.</td></tr>';
-        return;
-      }
-      tbody.innerHTML = packsList.map(p => {
-        const comp = p.items.map(pi => {
-          const mat = materielList.find(m => m.id === pi.materiel_id);
-          return `<span class="qty-pill">x${pi.quantite}</span> ${mat ? escapeHtml(mat.nom) : 'Supprimé'}`;
-        }).join(' &nbsp; ');
-        return `
-          <tr>
-            <td><strong>${escapeHtml(p.nom)}</strong></td>
-            <td>${comp}</td>
-            <td><button class="btn btn-danger btn-sm" onclick="deletePack('${p.id}')">Supprimer</button></td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    document.getElementById('form-pack').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const nom = document.getElementById('pack-name').value.trim();
-      const items = [];
-      document.querySelectorAll('[data-pack-mat]').forEach(inp => {
-        const q = parseInt(inp.value, 10) || 0;
-        if (q > 0) items.push({ materiel_id: inp.dataset.packMat, quantite: q });
-      });
-      if (items.length === 0) {
-        showToast('Sélectionnez au moins un équipement avec une quantité > 0.', 'warning');
-        return;
-      }
-      const newPack = { id: generateId('pack'), nom, items };
-      try {
-        await dbInsertPack(newPack);
-        packsList.push(newPack);
-        saveToStorage();
-        closeModal('modal-pack');
-        refreshAllViews();
-        showToast('Pack créé avec succès.', 'success');
-      } catch (err) {
-        showToast('Erreur création pack : ' + err.message, 'error');
-      }
-    });
-
-    document.getElementById('btn-open-add-pack').addEventListener('click', () => {
-      document.getElementById('form-pack').reset();
-      document.getElementById('pack-items-selector').innerHTML = materielList.map(m => `
-        <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 4px; border-bottom:1px solid var(--border);">
-          <span style="font-size:0.86rem;"><strong>${escapeHtml(m.nom)}</strong> <small style="color:var(--text-muted);">(max ${m.quantite})</small></span>
-          <input type="number" class="input-control" style="width:70px; padding:4px 8px;" min="0" max="${m.quantite}" value="0" data-pack-mat="${m.id}" />
-        </div>
-      `).join('');
-      openModal('modal-pack');
-    });
-
-    window.deletePack = async function(packId) {
-      try {
-        await dbDeletePack(packId);
-        packsList = packsList.filter(p => p.id !== packId);
-        saveToStorage();
-        refreshAllViews();
-      } catch (err) {
-        showToast('Erreur suppression pack : ' + err.message, 'error');
-      }
-    };
-
-    // Maintenances
-    function renderAdminMaintenances() {
-      const tbody = document.getElementById('admin-maint-tbody');
-      if (maintenancesList.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:24px;">Aucune maintenance planifiée.</td></tr>';
-        return;
-      }
-      tbody.innerHTML = maintenancesList.map(mnt => {
-        const mat = materielList.find(m => m.id === mnt.materiel_id);
-        return `
-          <tr>
-            <td><strong>${mat ? escapeHtml(mat.nom) : 'Matériel supprimé'}</strong></td>
-            <td><span class="qty-pill">${mnt.quantite} unité(s)</span></td>
-            <td>${formatDateFR(mnt.date_debut)} → ${formatDateFR(mnt.date_fin)}</td>
-            <td>${escapeHtml(mnt.motif)}</td>
-            <td><button class="btn btn-success btn-sm" onclick="deleteMaintenance('${mnt.id}')">Lever le blocage</button></td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    document.getElementById('form-maint').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const materiel_id = document.getElementById('maint-mat-id').value;
-      const quantite = parseInt(document.getElementById('maint-qty').value, 10) || 1;
-      const date_debut = document.getElementById('maint-debut').value;
-      const date_fin = document.getElementById('maint-fin').value;
-      const motif = document.getElementById('maint-motif').value.trim();
-
-      if (date_fin < date_debut) {
-        showToast('La date de fin doit être postérieure à la date de début.', 'error');
-        return;
-      }
-      const newMaint = { id: generateId('mnt'), materiel_id, quantite, date_debut, date_fin, motif };
-      try {
-        await dbInsertMaintenance(newMaint);
-        maintenancesList.unshift(newMaint);
-        saveToStorage();
-        closeModal('modal-maint');
-        refreshAllViews();
-        showToast('Blocage de maintenance enregistré.', 'success');
-      } catch (err) {
-        showToast('Erreur maintenance : ' + err.message, 'error');
-      }
-    });
-
-    document.getElementById('btn-open-add-maint').addEventListener('click', () => {
-      document.getElementById('form-maint').reset();
-      const sel = document.getElementById('maint-mat-id');
-      sel.innerHTML = materielList.map(m => `<option value="${m.id}">${escapeHtml(m.nom)} (Stock : ${m.quantite})</option>`).join('');
-      const todayIso = toIsoDate(new Date());
-      document.getElementById('maint-debut').value = todayIso;
-      document.getElementById('maint-fin').value = todayIso;
-      openModal('modal-maint');
-    });
-
-    window.deleteMaintenance = async function(mntId) {
-      try {
-        await dbDeleteMaintenance(mntId);
-        maintenancesList = maintenancesList.filter(m => m.id !== mntId);
-        saveToStorage();
-        refreshAllViews();
-        showToast('Maintenance clôturée, stock libéré.', 'success');
-      } catch (err) {
-        showToast('Erreur clôture maintenance : ' + err.message, 'error');
-      }
-    };
-
-    // Annuaire Emprunteurs
-    function renderAdminBorrowers() {
-      const tbody = document.getElementById('admin-borrowers-tbody');
-      const q = (document.getElementById('borrower-search').value || '').trim().toLowerCase();
-      const borrowers = getUniqueBorrowers().filter(b =>
-        b.nom.toLowerCase().includes(q) || b.email.toLowerCase().includes(q) || b.etablissement.toLowerCase().includes(q)
-      );
-
-      if (borrowers.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:24px;">Aucun emprunteur trouvé.</td></tr>';
-        return;
-      }
-
-      tbody.innerHTML = borrowers.map(b => `
-        <tr>
-          <td><strong>${escapeHtml(b.nom)}</strong></td>
-          <td>${escapeHtml(b.email)}</td>
-          <td>${escapeHtml(b.etablissement)}</td>
-          <td>${b.total} dossier(s)</td>
-          <td>
-            <span class="badge badge-en_cours">${b.active} actif(s)</span>
-            ${b.overdue > 0 ? `<span class="badge-retard">${b.overdue} retard</span>` : ''}
-          </td>
-          <td>
-            <a class="btn btn-secondary btn-sm" href="mailto:${encodeURIComponent(b.email)}">Contacter</a>
-          </td>
-        </tr>
-      `).join('');
-    }
-
-    // Statistiques Analytiques
-    function renderAnalytics() {
-      const container = document.getElementById('analytics-container');
-      const usageMap = new Map();
-      const catMap = new Map();
-
-      for (const r of reservationsList) {
-        if (r.statut === 'refusee') continue;
-        for (const a of getReservationArticles(r)) {
-          const mat = materielList.find(m => m.id === a.materiel_id);
-          if (!mat) continue;
-          usageMap.set(mat.nom, (usageMap.get(mat.nom) || 0) + a.quantite_demandee);
-          catMap.set(mat.categorie, (catMap.get(mat.categorie) || 0) + a.quantite_demandee);
-        }
-      }
-
-      const topItems = Array.from(usageMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6);
-      const maxItemVal = topItems.length > 0 ? topItems[0][1] : 1;
-
-      const topCats = Array.from(catMap.entries()).sort((a, b) => b[1] - a[1]);
-      const maxCatVal = topCats.length > 0 ? topCats[0][1] : 1;
-
-      container.innerHTML = `
-        <div class="panel-card">
-          <h3>Top des équipements les plus demandés (unités réservées)</h3>
-          ${topItems.length === 0 ? '<p style="color:var(--text-muted);">Pas encore de données.</p>' : topItems.map(([name, val]) => `
-            <div class="bar-row">
-              <div class="bar-row-head"><span>${escapeHtml(name)}</span><span>${val} unité(s)</span></div>
-              <div class="bar-track"><div class="bar-fill" style="width:${Math.round((val / maxItemVal) * 100)}%;"></div></div>
-            </div>
-          `).join('')}
-        </div>
-        <div class="panel-card">
-          <h3>Répartition des demandes par catégorie</h3>
-          ${topCats.length === 0 ? '<p style="color:var(--text-muted);">Pas encore de données.</p>' : topCats.map(([cat, val]) => `
-            <div class="bar-row">
-              <div class="bar-row-head"><span>${escapeHtml(cat)}</span><span>${val} unité(s)</span></div>
-              <div class="bar-track"><div class="bar-fill" style="width:${Math.round((val / maxCatVal) * 100)}%;"></div></div>
-            </div>
-          `).join('')}
-        </div>
-      `;
-    }
-
-    // Paramètres & Sauvegarde JSON
-    function loadSettingsForm() {
-      document.getElementById('set-org-name').value = orgSettings.orgName || '';
-      document.getElementById('set-org-address').value = orgSettings.orgAddress || '';
-      document.getElementById('set-org-terms').value = orgSettings.orgTerms || '';
-
-      const wrap = document.getElementById('set-logo-preview-wrap');
-      const img = document.getElementById('set-logo-preview');
-      if (orgSettings.orgLogo) {
-        wrap.style.display = 'flex';
-        img.src = orgSettings.orgLogo;
-      } else {
-        wrap.style.display = 'none';
-      }
-    }
-
-    document.getElementById('form-org-settings').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      orgSettings.orgName = document.getElementById('set-org-name').value.trim() || 'UNSS60 - Parc Matériel';
-      orgSettings.orgAddress = document.getElementById('set-org-address').value.trim();
-      orgSettings.orgTerms = document.getElementById('set-org-terms').value.trim();
-
-      const logoInput = document.getElementById('set-org-logo');
-      if (logoInput.files && logoInput.files.length > 0) {
-        orgSettings.orgLogo = await readAndResizeImage(logoInput.files[0], 300);
-        logoInput.value = '';
-      }
-
-      try {
-        await dbSaveSettings();
-        saveToStorage();
-        refreshAllViews();
-        showToast('Paramètres de la fiche A4 enregistrés.', 'success');
-      } catch (err) {
-        showToast('Erreur enregistrement paramètres : ' + err.message, 'error');
-      }
-    });
-
-    document.getElementById('btn-remove-org-logo').addEventListener('click', async () => {
-      orgSettings.orgLogo = '';
-      try {
-        await dbSaveSettings();
-        saveToStorage();
-        loadSettingsForm();
-        showToast('Logo supprimé.', 'info');
-      } catch (err) {
-        showToast('Erreur : ' + err.message, 'error');
-      }
-    });
-
-    document.getElementById('btn-export-json').addEventListener('click', () => {
-      const payload = {
-        exported_at: new Date().toISOString(),
-        materiel: materielList,
-        reservations: reservationsList,
-        maintenances: maintenancesList,
-        packs: packsList,
-        settings: orgSettings
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `sauvegarde_unss60_${toIsoDate(new Date())}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast('Sauvegarde JSON téléchargée.', 'success');
-    });
-
-    document.getElementById('input-import-json').addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        try {
-          const data = JSON.parse(ev.target.result);
-          if (!Array.isArray(data.materiel) || !Array.isArray(data.reservations)) {
-            throw new Error('Format de sauvegarde invalide.');
-          }
-          materielList = data.materiel;
-          reservationsList = data.reservations;
-          maintenancesList = Array.isArray(data.maintenances) ? data.maintenances : [];
-          packsList = Array.isArray(data.packs) ? data.packs : [];
-          if (data.settings) orgSettings = { ...getDefaultSettings(), ...data.settings };
-          saveToStorage();
-          refreshAllViews();
-          showToast('Données restaurées avec succès depuis le fichier JSON !', 'success');
-        } catch (err) {
-          showToast('Impossible de restaurer le fichier : ' + err.message, 'error');
-        }
-        e.target.value = '';
-      };
-      reader.readAsText(file);
-    });
-
-    // =========================================================================
-    // NAVIGATION, MODE KIOSQUE & ÉCOUTEURS D'ÉVÉNEMENTS
-    // =========================================================================
-    function switchMainView(viewName) {
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === viewName));
-      document.querySelectorAll('.view-section').forEach(s => s.classList.toggle('active', s.id === `view-${viewName}`));
-      if (viewName === 'admin') checkAdminAuthState();
-      if (viewName === 'my-reservations') renderMyReservations();
-      updateCartUI();
-    }
-
-    document.querySelectorAll('.nav-btn').forEach(btn => {
-      btn.addEventListener('click', () => switchMainView(btn.dataset.view));
-    });
-
-    document.querySelectorAll('.subtab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.subtab-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        const target = btn.dataset.subtab;
-        ['reservations', 'inventory', 'packs', 'maintenance', 'borrowers', 'analytics', 'settings'].forEach(tab => {
-          document.getElementById(`admin-subtab-${tab}`).style.display = (tab === target) ? 'block' : 'none';
-        });
-      });
-    });
-
-    document.querySelectorAll('[data-close-modal]').forEach(btn => {
-      btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
-    });
-
-    document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
-      backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop) {
-          if (backdrop.id === 'modal-scanner') stopQrScanner();
-          backdrop.classList.remove('open');
-        }
-      });
-    });
-
-    // Filtres catalogue
-    document.getElementById('catalog-search').addEventListener('input', renderCatalog);
-    document.getElementById('catalog-category-filter').addEventListener('change', renderCatalog);
-    document.getElementById('catalog-date-start').addEventListener('change', handleCatalogDateChange);
-    document.getElementById('catalog-date-end').addEventListener('change', handleCatalogDateChange);
-    document.getElementById('catalog-slot-filter').addEventListener('change', handleCatalogDateChange);
-
-    document.getElementById('btn-clear-dates').addEventListener('click', () => {
-      document.getElementById('catalog-date-start').value = '';
-      document.getElementById('catalog-date-end').value = '';
-      document.getElementById('catalog-slot-filter').value = 'journee';
-      handleCatalogDateChange();
-    });
-
-    // Calendrier (Mois / Gantt)
-    document.getElementById('btn-cal-view-month').addEventListener('click', () => {
-      calendarViewMode = 'month';
-      document.getElementById('btn-cal-view-month').className = 'btn btn-primary btn-sm';
-      document.getElementById('btn-cal-view-gantt').className = 'btn btn-secondary btn-sm';
-      document.getElementById('calendar-month-container').style.display = 'block';
-      document.getElementById('calendar-gantt-container').style.display = 'none';
-      renderCalendar();
-    });
-
-    document.getElementById('btn-cal-view-gantt').addEventListener('click', () => {
-      calendarViewMode = 'gantt';
-      document.getElementById('btn-cal-view-gantt').className = 'btn btn-primary btn-sm';
-      document.getElementById('btn-cal-view-month').className = 'btn btn-secondary btn-sm';
-      document.getElementById('calendar-month-container').style.display = 'none';
-      document.getElementById('calendar-gantt-container').style.display = 'block';
-      renderGanttCalendar();
-    });
-
-    document.getElementById('cal-prev').addEventListener('click', () => {
-      currentCalendarDate.setMonth(currentCalendarDate.getMonth() - 1);
-      calendarViewMode === 'month' ? renderCalendar() : renderGanttCalendar();
-    });
-    document.getElementById('cal-next').addEventListener('click', () => {
-      currentCalendarDate.setMonth(currentCalendarDate.getMonth() + 1);
-      calendarViewMode === 'month' ? renderCalendar() : renderGanttCalendar();
-    });
-    document.getElementById('cal-today').addEventListener('click', () => {
-      currentCalendarDate = new Date();
-      currentCalendarDate.setDate(1);
-      calendarViewMode === 'month' ? renderCalendar() : renderGanttCalendar();
-    });
-    document.getElementById('cal-materiel-filter').addEventListener('change', () => {
-      calendarViewMode === 'month' ? renderCalendar() : renderGanttCalendar();
-    });
-
-    // Mes réservations
-    document.getElementById('btn-search-my-res').addEventListener('click', renderMyReservations);
-    document.getElementById('my-res-query').addEventListener('input', renderMyReservations);
-
-    // Filtres admin
-    document.getElementById('admin-status-filter').addEventListener('change', renderAdminReservations);
-    document.getElementById('borrower-search').addEventListener('input', renderAdminBorrowers);
-
-    // Mode Kiosque
-    document.getElementById('btn-kiosk-mode').addEventListener('click', () => {
-      document.body.classList.add('kiosk-mode');
-      switchMainView('catalog');
-      showToast('Mode Borne Libre-Service activé.', 'info', 3000);
-    });
-    document.getElementById('btn-exit-kiosk').addEventListener('click', () => {
-      document.body.classList.remove('kiosk-mode');
-      showToast('Mode Borne désactivé.', 'info', 2500);
-    });
-
-    // Synchronisation manuelle avec Supabase
-    document.getElementById('btn-sync-now').addEventListener('click', async () => {
-      await loadFromDatabase();
-      refreshAllViews();
-      showToast('Données synchronisées.', 'info', 2000);
-    });
-
+// ... existing code ... -->
     // Initialisation au chargement
     window.addEventListener('DOMContentLoaded', async () => {
       const todayIso = toIsoDate(new Date());
