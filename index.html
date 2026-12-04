@@ -629,11 +629,31 @@
             <input type="email" id="admin-login-email" class="input-control" placeholder="admin@unss.org" required />
           </div>
           <div class="form-group" style="text-align: left;">
-            <label class="form-label" for="admin-login-password">Mot de passe</label>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <label class="form-label" for="admin-login-password" style="margin-bottom: 0;">Mot de passe</label>
+              <button type="button" id="btn-forgot-password" style="background:none; border:none; color:var(--primary); font-size:0.8rem; font-weight:600; cursor:pointer; padding:0;">
+                Mot de passe oublié ?
+              </button>
+            </div>
             <input type="password" id="admin-login-password" class="input-control" placeholder="••••••••••••" required />
           </div>
           <button type="submit" id="btn-admin-login-submit" class="btn btn-primary" style="width: 100%;">
             Se connecter
+          </button>
+        </form>
+
+        <!-- Formulaire de définition d'un nouveau mot de passe (après clic sur le lien reçu par mail) -->
+        <form id="form-reset-password-confirm" style="display: none; text-align: left;">
+          <div class="form-group">
+            <label class="form-label" for="new-recovery-password">Nouveau mot de passe (6 caractères min.)</label>
+            <input type="password" id="new-recovery-password" class="input-control" minlength="6" placeholder="Nouveau mot de passe" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="new-recovery-password-confirm">Confirmer le nouveau mot de passe</label>
+            <input type="password" id="new-recovery-password-confirm" class="input-control" minlength="6" placeholder="Confirmer" required />
+          </div>
+          <button type="submit" id="btn-save-recovery-password" class="btn btn-success" style="width: 100%;">
+            Enregistrer le nouveau mot de passe
           </button>
         </form>
 
@@ -857,20 +877,21 @@
 
             <div style="display: flex; flex-direction: column; gap: 20px;">
               <div class="panel-card">
-                <h3>Double Authentification (2FA — Application 2FAS)</h3>
+                <h3>Modifier mon mot de passe</h3>
                 <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;">
-                  Associez votre application <strong>2FAS</strong> (ou Google Authenticator) pour protéger votre compte administrateur par un code temporaire à 6 chiffres.
+                  Mettez à jour le mot de passe de votre compte administrateur connecté.
                 </p>
-                <div id="mfa-status-box" style="margin-bottom: 12px;"></div>
-                <div id="mfa-enroll-area" style="display: none; background: var(--bg-subtle); border: 1px solid var(--border); padding: 14px; border-radius: var(--radius-md); margin-top: 10px;">
-                  <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 8px;">1. Scannez ce QR Code avec l'application 2FAS :</div>
-                  <div id="mfa-qr-container" style="background: #fff; padding: 10px; display: inline-block; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 10px;"></div>
-                  <div style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 10px;">Clé secrète manuelle : <code id="mfa-secret-text" style="user-select: all;"></code></div>
-                  <form id="form-mfa-confirm-enroll" style="display: flex; gap: 8px; align-items: center;">
-                    <input type="text" id="mfa-enroll-code" class="input-control" inputmode="numeric" maxlength="6" placeholder="Code 6 chiffres" style="max-width: 160px; text-align: center; font-weight: 700;" required />
-                    <button type="submit" class="btn btn-success btn-sm">Activer 2FAS</button>
-                  </form>
-                </div>
+                <form id="form-change-admin-password">
+                  <div class="form-group">
+                    <label class="form-label" for="admin-new-pwd">Nouveau mot de passe (6 caractères min.)</label>
+                    <input type="password" id="admin-new-pwd" class="input-control" minlength="6" required />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="admin-new-pwd-confirm">Confirmer le mot de passe</label>
+                    <input type="password" id="admin-new-pwd-confirm" class="input-control" minlength="6" required />
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-sm">Mettre à jour le mot de passe</button>
+                </form>
               </div>
 
               <div class="panel-card">
@@ -2309,6 +2330,80 @@
       resetLoginFormUI();
       updateAdminLockUI();
       showToast('Déconnecté de l’espace administrateur.', 'info');
+    });
+
+    // Réinitialisation du mot de passe (Mot de passe oublié + Changement connecté)
+    document.getElementById('btn-forgot-password').addEventListener('click', async () => {
+      const email = document.getElementById('admin-login-email').value.trim();
+      if (!email) {
+        showToast('Saisissez d’abord votre adresse e-mail administrateur dans le champ ci-dessus.', 'warning', 4500);
+        document.getElementById('admin-login-email').focus();
+        return;
+      }
+      try {
+        const redirectTo = window.location.origin + window.location.pathname;
+        const { error } = await sbClient.auth.resetPasswordForEmail(email, { redirectTo });
+        if (error) throw error;
+        showToast(`Un lien de réinitialisation vient d'être envoyé à ${email}.`, 'success', 6000);
+      } catch (err) {
+        showToast('Erreur envoi du lien : ' + err.message, 'error');
+      }
+    });
+
+    sbClient.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+        document.querySelector('.nav-btn[data-view="admin"]').classList.add('active');
+        document.getElementById('view-admin').classList.add('active');
+
+        currentAdminUser = null;
+        updateAdminLockUI();
+        document.getElementById('form-admin-login').style.display = 'none';
+        document.getElementById('admin-2fa-step').style.display = 'none';
+        document.getElementById('form-reset-password-confirm').style.display = 'block';
+        document.getElementById('auth-step-subtitle').textContent = 'Choisissez votre nouveau mot de passe administrateur.';
+      }
+    });
+
+    document.getElementById('form-reset-password-confirm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pwd = document.getElementById('new-recovery-password').value;
+      const confirm = document.getElementById('new-recovery-password-confirm').value;
+      if (pwd !== confirm) {
+        showToast('Les deux mots de passe ne correspondent pas.', 'error');
+        return;
+      }
+      try {
+        const { data, error } = await sbClient.auth.updateUser({ password: pwd });
+        if (error) throw error;
+        document.getElementById('form-reset-password-confirm').reset();
+        document.getElementById('form-reset-password-confirm').style.display = 'none';
+        resetLoginFormUI();
+        currentAdminUser = data.user;
+        showToast('Nouveau mot de passe enregistré !', 'success');
+        refreshAllViews();
+      } catch (err) {
+        showToast('Erreur mise à jour : ' + err.message, 'error');
+      }
+    });
+
+    document.getElementById('form-change-admin-password').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pwd = document.getElementById('admin-new-pwd').value;
+      const confirm = document.getElementById('admin-new-pwd-confirm').value;
+      if (pwd !== confirm) {
+        showToast('Les deux mots de passe ne correspondent pas.', 'error');
+        return;
+      }
+      try {
+        const { error } = await sbClient.auth.updateUser({ password: pwd });
+        if (error) throw error;
+        document.getElementById('form-change-admin-password').reset();
+        showToast('Votre mot de passe a été modifié avec succès.', 'success');
+      } catch (err) {
+        showToast('Erreur : ' + err.message, 'error');
+      }
     });
 
     // Enrôlement 2FAS dans Paramètres
