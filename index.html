@@ -406,12 +406,6 @@
     .scanner-video-box { width: 100%; max-width: 420px; margin: 0 auto 14px; border-radius: var(--radius-md); overflow: hidden; background: #0f172a; aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; }
     .scanner-video-box video { width: 100%; height: 100%; object-fit: cover; }
 
-    body.kiosk-mode .nav-btn[data-view="admin"],
-    body.kiosk-mode #btn-sync-now,
-    body.kiosk-mode #btn-theme-toggle { display: none !important; }
-    #kiosk-exit-bar { display: none; background: var(--primary); color: #fff; padding: 6px 20px; font-size: 0.82rem; justify-content: space-between; align-items: center; }
-    body.kiosk-mode #kiosk-exit-bar { display: flex; }
-
     /* TOASTS */
     #toast-container { position: fixed; bottom: 88px; right: 26px; z-index: 200; display: flex; flex-direction: column; gap: 10px; max-width: 390px; width: calc(100% - 52px); }
     .toast {
@@ -454,11 +448,6 @@
 </head>
 <body>
 
-  <div id="kiosk-exit-bar">
-    <span>🖥️ <strong>Mode Borne Libre-Service actif</strong> — Sélectionnez vos équipements et validez votre panier.</span>
-    <button type="button" id="btn-exit-kiosk" class="btn btn-secondary btn-sm" style="padding: 3px 10px;">Quitter le mode borne</button>
-  </div>
-
   <header class="app-header">
     <div class="header-container">
       <div class="brand">
@@ -480,7 +469,7 @@
           <button class="nav-btn active" data-view="catalog">Catalogue</button>
           <button class="nav-btn" data-view="calendar">Calendrier</button>
           <button class="nav-btn" data-view="my-reservations">Mes Réservations</button>
-          <button class="nav-btn" data-view="admin">
+          <button class="nav-btn" id="nav-btn-admin" data-view="admin" style="display: none;">
             Administration
             <span id="admin-pending-badge" class="nav-badge" style="display: none;">0</span>
           </button>
@@ -490,7 +479,7 @@
           🛒 Panier <span id="header-cart-count" class="cart-pill-badge">0</span>
         </button>
 
-        <button id="btn-kiosk-mode" class="btn btn-secondary btn-sm" title="Activer le mode Borne Libre-Service">🖥️ Borne</button>
+        <button id="btn-admin-access" class="btn btn-secondary btn-sm" title="Accès Administrateur">🔒</button>
 
         <button id="btn-theme-toggle" class="btn btn-secondary btn-sm" title="Basculer le thème clair/sombre">
           <span id="icon-theme-moon">🌙</span>
@@ -1414,13 +1403,30 @@
     }
 
     function setupRealtimeSync() {
-      sbClient.channel('unss60-realtime')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'materiel' }, () => loadFromDatabase().then(refreshAllViews))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'reservations' }, () => loadFromDatabase().then(refreshAllViews))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'maintenances' }, () => loadFromDatabase().then(refreshAllViews))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'packs' }, () => loadFromDatabase().then(refreshAllViews))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'parametres' }, () => loadFromDatabase().then(refreshAllViews))
-        .subscribe();
+      // Les connexions WebSocket externes sont bloquées dans certains environnements sandbox (ex: aperçu Canvas)
+      const isSandboxPreview = window.location.protocol === 'blob:' || window.location.hostname.includes('scf.usercontent.goog');
+      if (isSandboxPreview || typeof WebSocket === 'undefined') {
+        setInterval(() => {
+          loadFromDatabase().then(refreshAllViews);
+        }, 30000);
+        return;
+      }
+
+      try {
+        sbClient.channel('unss60-realtime')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'materiel' }, () => loadFromDatabase().then(refreshAllViews))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'reservations' }, () => loadFromDatabase().then(refreshAllViews))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'maintenances' }, () => loadFromDatabase().then(refreshAllViews))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'packs' }, () => loadFromDatabase().then(refreshAllViews))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'parametres' }, () => loadFromDatabase().then(refreshAllViews))
+          .subscribe((status) => {
+            if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+              console.warn('Supabase Realtime indisponible, bascule sur synchronisation périodique.');
+            }
+          });
+      } catch (err) {
+        console.warn('WebSocket non disponible dans cet environnement :', err);
+      }
     }
 
     // =========================================================================
@@ -2200,13 +2206,20 @@
     function updateAdminLockUI() {
       const lockScreen = document.getElementById('admin-lock-screen');
       const contentWrapper = document.getElementById('admin-content-wrapper');
+      const adminNavBtn = document.getElementById('nav-btn-admin');
+      const adminAccessBtn = document.getElementById('btn-admin-access');
+
       if (currentAdminUser) {
         lockScreen.style.display = 'none';
         contentWrapper.style.display = 'block';
+        if (adminNavBtn) adminNavBtn.style.display = 'flex';
+        if (adminAccessBtn) adminAccessBtn.style.display = 'none';
         document.getElementById('admin-user-email-badge').textContent = currentAdminUser.email || 'Administrateur';
       } else {
         lockScreen.style.display = 'block';
         contentWrapper.style.display = 'none';
+        if (adminNavBtn) adminNavBtn.style.display = 'none';
+        if (adminAccessBtn) adminAccessBtn.style.display = 'inline-flex';
       }
     }
 
@@ -2350,6 +2363,7 @@
       currentAdminUser = null;
       resetLoginFormUI();
       updateAdminLockUI();
+      document.querySelector('.nav-btn[data-view="catalog"]').click();
       showToast('Déconnecté de l’espace administrateur.', 'info');
     });
 
@@ -3259,13 +3273,11 @@
       applyTheme(cur === 'dark' ? 'light' : 'dark');
     });
 
-    document.getElementById('btn-kiosk-mode').addEventListener('click', () => {
-      document.body.classList.add('kiosk-mode');
-      document.querySelector('.nav-btn[data-view="catalog"]').click();
-    });
-
-    document.getElementById('btn-exit-kiosk').addEventListener('click', () => {
-      document.body.classList.remove('kiosk-mode');
+    document.getElementById('btn-admin-access').addEventListener('click', () => {
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+      document.getElementById('view-admin').classList.add('active');
+      updateCartUI();
     });
 
     document.querySelectorAll('.nav-btn').forEach(btn => {
