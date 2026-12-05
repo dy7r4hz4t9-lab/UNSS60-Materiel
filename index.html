@@ -396,15 +396,6 @@
     .scanner-video-box { width: 100%; max-width: 420px; margin: 0 auto 14px; border-radius: var(--radius-md); overflow: hidden; background: #0f172a; aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; }
     .scanner-video-box video { width: 100%; height: 100%; object-fit: cover; }
 
-    /* MODE BORNE / KIOSQUE */
-    body.kiosk-active #btn-admin-access,
-    body.kiosk-active #nav-btn-admin,
-    body.kiosk-active #btn-kiosk-start { display: none !important; }
-    #kiosk-exit-bar {
-      display: none; background: var(--primary); color: #fff; padding: 6px 16px;
-      font-size: 0.82rem; font-weight: 600; justify-content: space-between; align-items: center;
-    }
-    body.kiosk-active #kiosk-exit-bar { display: flex; }
     .serial-pill-status { display: inline-flex; align-items: center; gap: 4px; font-family: monospace; font-size: 0.74rem; padding: 2px 7px; border-radius: 5px; border: 1px solid var(--border); margin: 2px; }
     .serial-pill-status.free { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
     .serial-pill-status.busy { background: var(--info-bg); color: var(--info); }
@@ -450,11 +441,6 @@
   </style>
 </head>
 <body>
-  <div id="kiosk-exit-bar">
-    <span>🖥️ Mode Borne Libre-Service actif — Réservation rapide du matériel</span>
-    <button type="button" id="btn-kiosk-exit" class="btn btn-secondary btn-sm" style="padding: 3px 10px; font-size: 0.76rem;">Quitter le mode borne</button>
-  </div>
-
   <header class="app-header">
     <div class="header-container">
       <div class="brand">
@@ -482,7 +468,6 @@
           🛒 Panier <span id="header-cart-count" class="cart-pill-badge">0</span>
         </button>
 
-        <button id="btn-kiosk-start" class="btn btn-secondary btn-sm" title="Activer le mode Borne Libre-Service">🖥️</button>
         <button id="btn-admin-access" class="btn btn-secondary btn-sm" title="Accès Administrateur">🔒</button>
 
         <button id="btn-theme-toggle" class="btn btn-secondary btn-sm" title="Basculer le thème clair/sombre">
@@ -2242,9 +2227,6 @@
         content.style.display = 'none';
         if (navAdminBtn) navAdminBtn.style.display = 'none';
         if (adminAccessBtn) adminAccessBtn.style.display = 'inline-flex';
-        if (document.getElementById('view-admin').classList.contains('active') && document.getElementById('admin-2fa-step').style.display !== 'block') {
-          document.querySelector('.nav-btn[data-view="catalog"]').click();
-        }
       }
     }
 
@@ -3443,19 +3425,6 @@
     document.getElementById('btn-theme-toggle').addEventListener('click', () => {
       const cur = document.documentElement.getAttribute('data-theme') || 'light';
       applyTheme(cur === 'dark' ? 'light' : 'dark');
-    });
-
-    // Mode Borne Libre-Service (Kiosque)
-    document.getElementById('btn-kiosk-start').addEventListener('click', () => {
-      document.body.classList.add('kiosk-active');
-      document.querySelector('.nav-btn[data-view="catalog"]').click();
-      showToast('Mode Borne activé. L’accès administration est masqué.', 'info');
-    });
-
-    document.getElementById('btn-kiosk-exit').addEventListener('click', () => {
-      document.body.classList.remove('kiosk-active');
-      document.getElementById('btn-admin-access').click();
-      showToast('Mode Borne désactivé.', 'info');
     });
 
     document.getElementById('btn-admin-access').addEventListener('click', () => {
