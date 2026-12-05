@@ -650,12 +650,15 @@
             <button type="button" id="btn-send-2fa-email" class="btn btn-secondary btn-sm" style="width: 100%;">
               ✉️ Envoyer un code à 6 chiffres sur mon e-mail
             </button>
+            <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 6px; line-height: 1.35;">
+              💡 Si l'e-mail contient un lien « Sign in » qui ouvre <code>localhost:3000</code>, copiez l'adresse complète de la barre d'adresse et collez-la dans le champ ci-dessous.
+            </div>
           </div>
 
           <form id="form-admin-2fa-verify">
             <div class="form-group">
-              <label class="form-label" for="admin-2fa-code">Code de vérification à 6 chiffres</label>
-              <input type="text" id="admin-2fa-code" class="input-control" inputmode="numeric" maxlength="6" placeholder="000000" style="text-align:center; font-size:1.3rem; letter-spacing:4px; font-weight:700;" required />
+              <label class="form-label" for="admin-2fa-code">Code à 6 chiffres (ou lien de retour complet)</label>
+              <input type="text" id="admin-2fa-code" class="input-control" placeholder="000000" style="text-align:center; font-size:1.1rem; letter-spacing:2px; font-weight:700;" required />
             </div>
             <button type="submit" id="btn-admin-2fa-submit" class="btn btn-success" style="width: 100%; margin-bottom: 8px;">Vérifier et accéder</button>
             <button type="button" id="btn-admin-2fa-cancel" class="btn btn-secondary btn-sm" style="width: 100%;">Annuler / Changer de compte</button>
@@ -2356,13 +2359,16 @@
       btn.textContent = 'Envoi en cours...';
       try {
         isAwaitingEmailOtp = true;
-        const redirectUrl = window.location.origin + window.location.pathname;
+        const isWebUrl = window.location.protocol.startsWith('http');
+        const options = { shouldCreateUser: false };
+        if (isWebUrl) options.emailRedirectTo = window.location.origin + window.location.pathname;
+
         const { error } = await sbClient.auth.signInWithOtp({
           email: pending2FAUserEmail,
-          options: { shouldCreateUser: false, emailRedirectTo: redirectUrl }
+          options
         });
         if (error) throw error;
-        showToast(`E-mail envoyé à ${pending2FAUserEmail} (saisissez le code ou cliquez sur le lien reçu).`, 'success', 5500);
+        showToast(`E-mail envoyé à ${pending2FAUserEmail}.`, 'success', 5500);
       } catch (err) {
         isAwaitingEmailOtp = false;
         showToast('Erreur envoi code e-mail : ' + err.message, 'error');
@@ -2372,31 +2378,40 @@
       }
     });
 
-    // Étape 2 : Vérification du code 2FA (TOTP 2FAS ou E-mail OTP)
+    // Étape 2 : Vérification du code 2FA (TOTP 2FAS, E-mail OTP ou URL avec access_token)
     document.getElementById('form-admin-2fa-verify').addEventListener('submit', async (e) => {
       e.preventDefault();
       const method = document.getElementById('admin-2fa-method').value;
-      const code = document.getElementById('admin-2fa-code').value.trim();
+      const rawInput = document.getElementById('admin-2fa-code').value.trim();
       const btn = document.getElementById('btn-admin-2fa-submit');
       btn.disabled = true;
       btn.textContent = 'Vérification...';
 
       try {
-        if (method === 'totp') {
+        // Si l'utilisateur colle l'URL de redirection localhost:3000/#access_token=...&refresh_token=...
+        if (rawInput.includes('access_token=')) {
+          const hashPart = rawInput.split('#')[1] || rawInput.split('?')[1] || rawInput;
+          const params = new URLSearchParams(hashPart);
+          const access_token = params.get('access_token');
+          const refresh_token = params.get('refresh_token');
+          if (!access_token || !refresh_token) throw new Error('Lien incomplet.');
+          const { error } = await sbClient.auth.setSession({ access_token, refresh_token });
+          if (error) throw error;
+        } else if (method === 'totp') {
           const { data: factors } = await sbClient.auth.mfa.listFactors();
           const totpFactor = factors?.totp?.find(f => f.status === 'verified');
           if (!totpFactor) {
-            throw new Error("Aucune application 2FAS n'est encore configurée sur ce compte. Choisissez 'Code reçu par e-mail' ou configurez 2FAS dans les paramètres.");
+            throw new Error("Aucune application 2FAS n'est encore configurée sur ce compte. Choisissez 'Code reçu par e-mail'.");
           }
           const { error } = await sbClient.auth.mfa.challengeAndVerify({
             factorId: totpFactor.id,
-            code
+            code: rawInput
           });
           if (error) throw error;
         } else {
           const { error } = await sbClient.auth.verifyOtp({
             email: pending2FAUserEmail,
-            token: code,
+            token: rawInput,
             type: 'email'
           });
           if (error) throw error;
@@ -2412,7 +2427,7 @@
         refreshAllViews();
         showToast('Espace administrateur déverrouillé.', 'success');
       } catch (err) {
-        showToast('Code invalide : ' + err.message, 'error');
+        showToast('Vérification échouée : ' + err.message, 'error');
       } finally {
         btn.disabled = false;
         btn.textContent = 'Vérifier et accéder';
