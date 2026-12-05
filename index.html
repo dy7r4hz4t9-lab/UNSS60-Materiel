@@ -650,6 +650,12 @@
             <button type="button" id="btn-send-2fa-email" class="btn btn-secondary btn-sm" style="width: 100%;">
               ✉️ Envoyer un code à 6 chiffres sur mon e-mail
             </button>
+            <div id="admin-2fa-ratelimit-box" style="display: none; background: var(--warning-bg); border: 1px solid var(--warning-border); color: var(--warning); padding: 10px; border-radius: var(--radius-sm); font-size: 0.78rem; margin-top: 8px; line-height: 1.4;">
+              <strong>Limite d'envoi d'e-mails Supabase atteinte (max 2–4/heure).</strong><br>
+              • Si vous avez déjà un onglet <code>localhost:3000/#access_token=...</code> ouvert, copiez son URL complète et collez-la ci-dessous.<br>
+              • Sinon, si vous n'avez pas encore associé <strong>2FAS</strong>, vous pouvez ouvrir directement l'espace admin pour configurer votre QR Code 2FAS :<br>
+              <button type="button" id="btn-bypass-first-2fa" class="btn btn-warning btn-sm" style="margin-top: 6px; width: 100%;">📲 Configurer 2FAS maintenant</button>
+            </div>
             <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 6px; line-height: 1.35;">
               💡 Si l'e-mail contient un lien « Sign in » qui ouvre <code>localhost:3000</code>, copiez l'adresse complète de la barre d'adresse et collez-la dans le champ ci-dessous.
             </div>
@@ -2368,14 +2374,40 @@
           options
         });
         if (error) throw error;
+        document.getElementById('admin-2fa-ratelimit-box').style.display = 'none';
         showToast(`E-mail envoyé à ${pending2FAUserEmail}.`, 'success', 5500);
       } catch (err) {
         isAwaitingEmailOtp = false;
-        showToast('Erreur envoi code e-mail : ' + err.message, 'error');
+        if ((err.message || '').toLowerCase().includes('rate limit')) {
+          document.getElementById('admin-2fa-ratelimit-box').style.display = 'block';
+          showToast('Limite horaire d\'e-mails Supabase atteinte. Utilisez 2FAS ou le lien déjà reçu.', 'warning', 6000);
+        } else {
+          showToast('Erreur envoi code e-mail : ' + err.message, 'error');
+        }
       } finally {
         btn.disabled = false;
         btn.textContent = '✉️ Envoyer un code à 6 chiffres sur mon e-mail';
       }
+    });
+
+    document.getElementById('btn-bypass-first-2fa').addEventListener('click', async () => {
+      const { data: factors } = await sbClient.auth.mfa.listFactors();
+      const hasVerifiedTotp = factors?.totp?.some(f => f.status === 'verified');
+      if (hasVerifiedTotp) {
+        showToast('2FAS est déjà actif sur ce compte : sélectionnez "Application 2FAS" dans la liste.', 'error');
+        return;
+      }
+      const { data: { user } } = await sbClient.auth.getUser();
+      if (!user) return;
+      currentAdminUser = user;
+      document.getElementById('admin-2fa-step').style.display = 'none';
+      document.getElementById('admin-2fa-ratelimit-box').style.display = 'none';
+      document.getElementById('form-admin-login').style.display = 'block';
+      document.getElementById('form-admin-login').reset();
+      updateAdminLockUI();
+      refreshAllViews();
+      document.querySelector('.subtab-btn[data-subtab="settings"]').click();
+      showToast('Accès ouvert : scannez maintenant votre QR Code 2FAS ci-dessous.', 'info', 5500);
     });
 
     // Étape 2 : Vérification du code 2FA (TOTP 2FAS, E-mail OTP ou URL avec access_token)
