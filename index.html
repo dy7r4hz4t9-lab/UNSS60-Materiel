@@ -417,7 +417,19 @@
 
     /* QR, SIGNATURE PAD & SCANNER */
     .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
-    .qr-label-card { border: 1px dashed #94a3b8; border-radius: 8px; padding: 14px; text-align: center; background: #fff; color: #0f172a; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .qr-label-card {
+      position: relative; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 14px;
+      text-align: center; background: #fff; color: #0f172a;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .qr-label-card.selected { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+    .qr-label-card:not(.selected) { opacity: 0.45; filter: grayscale(0.4); }
+    .qr-select-checkbox {
+      position: absolute; top: 8px; right: 8px; width: 18px; height: 18px; cursor: pointer; accent-color: var(--primary);
+    }
+    .qr-code-box { width: 104px; height: 104px; display: flex; align-items: center; justify-content: center; }
+    .qr-code-box img, .qr-code-box canvas { width: 100px !important; height: 100px !important; display: block !important; }
     .sig-pad-wrap { border: 2px dashed var(--border-strong); border-radius: var(--radius-md); background: #fff; touch-action: none; }
     .sig-pad-canvas { width: 100%; height: 140px; display: block; cursor: crosshair; }
     .scanner-video-box { width: 100%; max-width: 420px; margin: 0 auto 14px; border-radius: var(--radius-md); overflow: hidden; background: #0f172a; aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; }
@@ -463,6 +475,9 @@
       body.printing-loan #print-sheet-wrapper { display: block !important; position: fixed; inset: 0; background: #fff; z-index: 9999; }
       body.printing-qr #print-qr-wrapper, body.printing-qr #print-qr-wrapper * { visibility: visible !important; }
       body.printing-qr #print-qr-wrapper { display: block !important; position: fixed; inset: 0; background: #fff; z-index: 9999; padding: 10mm; }
+      body.printing-qr #print-qr-wrapper .qr-grid { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 10mm !important; }
+      body.printing-qr #print-qr-wrapper .qr-label-card { opacity: 1 !important; filter: none !important; border: 1px dashed #64748b !important; box-shadow: none !important; break-inside: avoid; page-break-inside: avoid; }
+      body.printing-qr #print-qr-wrapper .qr-select-checkbox { display: none !important; }
       @page { size: A4 portrait; margin: 14mm; }
     }
   </style>
@@ -1244,11 +1259,19 @@
         <button type="button" class="modal-close" data-close-modal="modal-qr-labels">&times;</button>
       </div>
       <div class="modal-body">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+          <input type="search" id="qr-filter-input" class="input-control" style="flex:1; min-width:200px;" placeholder="Filtrer par équipement ou N° série..." />
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            <span id="qr-selected-count" style="font-size:0.84rem; font-weight:700; color:var(--primary);">0 sélectionnée(s)</span>
+            <button type="button" id="btn-qr-select-all" class="btn btn-secondary btn-sm">Tout cocher</button>
+            <button type="button" id="btn-qr-deselect-all" class="btn btn-secondary btn-sm">Tout décocher</button>
+          </div>
+        </div>
         <div id="qr-labels-grid" class="qr-grid"></div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-close-modal="modal-qr-labels">Fermer</button>
-        <button type="button" id="btn-trigger-print-qr" class="btn btn-primary">🖨️ Imprimer les étiquettes</button>
+        <button type="button" id="btn-trigger-print-qr" class="btn btn-primary">🖨️ Imprimer la sélection</button>
       </div>
     </div>
   </div>
@@ -3187,35 +3210,134 @@
     };
 
     // QR Codes & Scanner Caméra
-    document.getElementById('btn-print-all-qr').addEventListener('click', () => {
-      const grid = document.getElementById('qr-labels-grid');
-      const labels = [];
-      for (const m of materielList) {
-        const list = (m.serials && m.serials.length) ? m.serials : ['LOT'];
-        for (const s of list) labels.push({ id: m.id, nom: m.nom, serial: s, code: `UNSS60|${m.id}|${s}` });
+    let qrLabelsCache = [];
+
+    function updateQrSelectionCount() {
+      const selected = qrLabelsCache.filter(l => l.selected).length;
+      const countEl = document.getElementById('qr-selected-count');
+      const printBtn = document.getElementById('btn-trigger-print-qr');
+      if (countEl) countEl.textContent = `${selected} / ${qrLabelsCache.length} sélectionnée(s)`;
+      if (printBtn) {
+        printBtn.disabled = selected === 0;
+        printBtn.textContent = `🖨️ Imprimer la sélection (${selected})`;
       }
-      grid.innerHTML = labels.map((l, i) => `
-        <div class="qr-label-card">
-          <div style="font-size:0.75rem; font-weight:800; color:#4f46e5;">${escapeHtml(appSettings.orgName)}</div>
-          <div id="qr-canvas-${i}"></div>
+    }
+
+    function renderQrLabelsGrid() {
+      const grid = document.getElementById('qr-labels-grid');
+      const query = (document.getElementById('qr-filter-input')?.value || '').trim().toLowerCase();
+      const visible = qrLabelsCache.filter(l =>
+        !query || l.nom.toLowerCase().includes(query) || l.serial.toLowerCase().includes(query)
+      );
+
+      grid.innerHTML = visible.map(l => `
+        <div class="qr-label-card ${l.selected ? 'selected' : ''}" data-qr-idx="${l.idx}" onclick="toggleQrLabelSelection(${l.idx})">
+          <input type="checkbox" class="qr-select-checkbox" ${l.selected ? 'checked' : ''} onclick="event.stopPropagation(); toggleQrLabelSelection(${l.idx});" />
+          <div style="font-size:0.75rem; font-weight:800; color:#102542;">${escapeHtml(appSettings.orgName)}</div>
+          <div class="qr-code-box" id="qr-canvas-${l.idx}">
+            ${l.dataUrl ? `<img src="${l.dataUrl}" alt="QR ${escapeHtml(l.serial)}" />` : ''}
+          </div>
           <div style="font-weight:700; font-size:0.86rem;">${escapeHtml(l.nom)}</div>
           <div style="font-family:monospace; font-size:0.78rem; background:#f1f5f9; padding:2px 8px; border-radius:4px;">${escapeHtml(l.serial)}</div>
         </div>
       `).join('');
+
+      // Génération de l'image PNG du QR Code pour un affichage fiable à l'écran ET à l'impression
+      visible.forEach(l => {
+        if (l.dataUrl) return;
+        const box = document.getElementById(`qr-canvas-${l.idx}`);
+        if (!box) return;
+        const tempDiv = document.createElement('div');
+        new QRCode(tempDiv, { text: l.code, width: 140, height: 140, correctLevel: QRCode.CorrectLevel.M });
+        const canvas = tempDiv.querySelector('canvas');
+        if (canvas) {
+          l.dataUrl = canvas.toDataURL('image/png');
+          box.innerHTML = `<img src="${l.dataUrl}" alt="QR ${escapeHtml(l.serial)}" />`;
+        } else {
+          const img = tempDiv.querySelector('img');
+          if (img && img.src) {
+            l.dataUrl = img.src;
+            box.innerHTML = `<img src="${l.dataUrl}" alt="QR ${escapeHtml(l.serial)}" />`;
+          }
+        }
+      });
+
+      updateQrSelectionCount();
+    }
+
+    window.toggleQrLabelSelection = function(idx) {
+      const entry = qrLabelsCache.find(l => l.idx === idx);
+      if (!entry) return;
+      entry.selected = !entry.selected;
+      renderQrLabelsGrid();
+    };
+
+    document.getElementById('btn-print-all-qr').addEventListener('click', () => {
+      qrLabelsCache = [];
+      let idx = 0;
+      for (const m of materielList) {
+        const list = (m.serials && m.serials.length) ? m.serials : ['LOT'];
+        for (const s of list) {
+          qrLabelsCache.push({
+            idx: idx++,
+            id: m.id,
+            nom: m.nom,
+            serial: s,
+            code: `UNSS60|${m.id}|${s}`,
+            selected: true,
+            dataUrl: ''
+          });
+        }
+      }
+      const filterInput = document.getElementById('qr-filter-input');
+      if (filterInput) filterInput.value = '';
       openModal('modal-qr-labels');
-      setTimeout(() => {
-        labels.forEach((l, i) => {
-          const el = document.getElementById(`qr-canvas-${i}`);
-          if (el) new QRCode(el, { text: l.code, width: 100, height: 100 });
-        });
-        document.getElementById('print-qr-wrapper').innerHTML = `<div class="qr-grid">${grid.innerHTML}</div>`;
-      }, 60);
+      setTimeout(renderQrLabelsGrid, 40);
+    });
+
+    document.getElementById('qr-filter-input').addEventListener('input', renderQrLabelsGrid);
+
+    document.getElementById('btn-qr-select-all').addEventListener('click', () => {
+      const query = (document.getElementById('qr-filter-input')?.value || '').trim().toLowerCase();
+      qrLabelsCache.forEach(l => {
+        if (!query || l.nom.toLowerCase().includes(query) || l.serial.toLowerCase().includes(query)) {
+          l.selected = true;
+        }
+      });
+      renderQrLabelsGrid();
+    });
+
+    document.getElementById('btn-qr-deselect-all').addEventListener('click', () => {
+      qrLabelsCache.forEach(l => { l.selected = false; });
+      renderQrLabelsGrid();
     });
 
     document.getElementById('btn-trigger-print-qr').addEventListener('click', () => {
+      const selectedLabels = qrLabelsCache.filter(l => l.selected);
+      if (!selectedLabels.length) {
+        showToast('Sélectionnez au moins une étiquette à imprimer.', 'warning');
+        return;
+      }
+      const printWrapper = document.getElementById('print-qr-wrapper');
+      printWrapper.innerHTML = `
+        <div class="qr-grid">
+          ${selectedLabels.map(l => `
+            <div class="qr-label-card selected">
+              <div style="font-size:0.75rem; font-weight:800; color:#102542;">${escapeHtml(appSettings.orgName)}</div>
+              <div class="qr-code-box">
+                <img src="${l.dataUrl}" alt="QR ${escapeHtml(l.serial)}" />
+              </div>
+              <div style="font-weight:700; font-size:0.86rem;">${escapeHtml(l.nom)}</div>
+              <div style="font-family:monospace; font-size:0.78rem; background:#f1f5f9; padding:2px 8px; border-radius:4px;">${escapeHtml(l.serial)}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
       document.body.classList.add('printing-qr');
-      window.print();
-      document.body.classList.remove('printing-qr');
+      setTimeout(() => {
+        window.print();
+        document.body.classList.remove('printing-qr');
+      }, 120);
     });
 
     let scannerStream = null, scannerAnimId = null;
