@@ -13,27 +13,31 @@
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <style>
     :root {
-      --primary: #4f46e5;
-      --primary-hover: #4338ca;
-      --primary-light: #eef2ff;
-      --primary-border: #c7d2fe;
+      /* Palette officielle UNSS : Bleu Marine & Rouge Corail Sportif */
+      --primary: #102542;
+      --primary-hover: #1d3b66;
+      --primary-light: #edf2f8;
+      --primary-border: #bfd0e6;
+      --unss-red: #e63946;
+      --unss-red-hover: #d62839;
+      --unss-red-light: #fef2f3;
       --secondary: #475569;
-      --bg-body: #f8fafc;
+      --bg-body: #f4f7fb;
       --bg-card: #ffffff;
-      --bg-subtle: #f1f5f9;
-      --bg-header: rgba(255, 255, 255, 0.92);
+      --bg-subtle: #e9eff6;
+      --bg-header: #102542;
       --text-main: #0f172a;
       --text-secondary: #334155;
-      --text-muted: #64748b;
-      --border: #e2e8f0;
-      --border-strong: #cbd5e1;
+      --text-muted: #5a6b82;
+      --border: #d9e2ec;
+      --border-strong: #bcccdc;
       --success: #059669;
       --success-bg: #ecfdf5;
       --success-border: #a7f3d0;
       --warning: #d97706;
       --warning-bg: #fffbeb;
       --warning-border: #fde68a;
-      --danger: #dc2626;
+      --danger: #e63946;
       --danger-bg: #fef2f2;
       --danger-border: #fecaca;
       --info: #0284c7;
@@ -41,10 +45,121 @@
       --radius-sm: 8px;
       --radius-md: 12px;
       --radius-lg: 16px;
-      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05);
-      --shadow-md: 0 6px 16px -4px rgba(15, 23, 42, 0.08);
-      --shadow-lg: 0 20px 30px -10px rgba(15, 23, 42, 0.14);
+      --shadow-sm: 0 1px 3px rgba(16, 37, 66, 0.06);
+      --shadow-md: 0 6px 16px -4px rgba(16, 37, 66, 0.1);
+      --shadow-lg: 0 20px 30px -10px rgba(16, 37, 66, 0.16);
       --transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    [data-theme="dark"] {
+      --primary: #3b82f6;
+      --primary-hover: #60a5fa;
+      --primary-light: rgba(59, 130, 246, 0.16);
+      --primary-border: rgba(59, 130, 246, 0.35);
+      --unss-red: #f43f5e;
+      --unss-red-hover: #fb7185;
+      --unss-red-light: rgba(244, 63, 94, 0.16);
+      --secondary: #94a3b8;
+      --bg-body: #091221;
+      --bg-card: #101d33;
+      --bg-subtle: #182947;
+      --bg-header: #0b1629;
+      --text-main: #f8fafc;
+      --text-secondary: #e2e8f0;
+      --text-muted: #94a3b8;
+      --border: #1e3152;
+      --border-strong: #2d4670;
+      --success: #34d399;
+      --success-bg: rgba(16, 185, 129, 0.15);
+      --success-border: rgba(16, 185, 129, 0.35);
+      --warning: #fbbf24;
+      --warning-bg: rgba(245, 158, 11, 0.15);
+      --warning-border: rgba(245, 158, 11, 0.35);
+      --danger: #fb7185;
+      --danger-bg: rgba(244, 63, 94, 0.15);
+      --danger-border: rgba(244, 63, 94, 0.35);
+      --info: #38bdf8;
+      --info-bg: rgba(14, 165, 233, 0.15);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, h4, .brand-title { font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.02em; }
+
+    /* HEADER INSTITUTIONNEL UNSS */
+    header.app-header {
+      background: var(--bg-header);
+      border-bottom: 3px solid var(--unss-red);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: 0 4px 14px rgba(16, 37, 66, 0.18);
+    }
+    .header-container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 42px; height: 42px; border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--unss-red) 0%, #c81d2b 100%);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(230, 57, 70, 0.35);
+      font-weight: 800;
+    }
+    .brand-title { font-weight: 800; font-size: 1.18rem; color: #ffffff; line-height: 1.1; }
+    .brand-subtitle { font-size: 0.74rem; font-weight: 600; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.04em; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+    nav.main-nav {
+      display: flex; gap: 4px; background: rgba(255, 255, 255, 0.09);
+      padding: 4px; border-radius: var(--radius-md); border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .nav-btn {
+      border: none; background: transparent; padding: 8px 14px;
+      border-radius: var(--radius-sm); font-size: 0.88rem; font-weight: 600;
+      color: #cbd5e1; cursor: pointer; transition: all var(--transition);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .nav-btn:hover { color: #ffffff; background: rgba(255, 255, 255, 0.08); }
+    .nav-btn.active { background: var(--unss-red); color: #ffffff; box-shadow: var(--shadow-sm); }
+    .nav-badge {
+      background: #ffffff; color: var(--unss-red);
+      font-size: 0.72rem; padding: 1px 6px; border-radius: 999px; font-weight: 800;
+    }
+    .cart-pill-badge {
+      background: rgba(255, 255, 255, 0.24); color: #fff;
+      font-size: 0.75rem; padding: 1px 7px; border-radius: 999px; font-weight: 800;
+    }
+    header.app-header .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+    header.app-header .btn-secondary:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    header.app-header .btn-primary {
+      background: var(--unss-red);
+      border-color: var(--unss-red);
+    }
+    header.app-header .btn-primary:hover:not(:disabled) {
+      background: var(--unss-red-hover);
     }
 
     [data-theme="dark"] {
@@ -90,12 +205,17 @@
 
     /* HEADER */
     header.app-header {
-      background: var(--bg-header);
+      background: #ffffff;
       backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
       position: sticky;
       top: 0;
       z-index: 40;
+    }
+    [data-theme="dark"] header.app-header {
+      background: var(--bg-header);
+      box-shadow: none;
     }
     .header-container {
       max-width: 1320px;
@@ -110,12 +230,12 @@
     .brand { display: flex; align-items: center; gap: 12px; }
     .brand-icon {
       width: 40px; height: 40px; border-radius: var(--radius-md);
-      background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
-      color: #fff; display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+      background: #ffffff;
+      color: var(--primary); display: flex; align-items: center; justify-content: center;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
     }
     .brand-title { font-weight: 800; font-size: 1.15rem; color: var(--text-main); line-height: 1.1; }
-    .brand-subtitle { font-size: 0.74rem; font-weight: 500; color: var(--text-muted); }
     .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
     nav.main-nav {
@@ -125,7 +245,7 @@
     .nav-btn {
       border: none; background: transparent; padding: 8px 14px;
       border-radius: var(--radius-sm); font-size: 0.88rem; font-weight: 600;
-      color: var(--text-muted); cursor: pointer; transition: all var(--transition);
+      color: var(--text-secondary); cursor: pointer; transition: all var(--transition);
       display: flex; align-items: center; gap: 6px;
     }
     .nav-btn:hover { color: var(--text-main); }
@@ -266,9 +386,9 @@
     /* FLOATING CART */
     .floating-cart-btn {
       position: fixed; bottom: 24px; right: 24px; z-index: 45;
-      background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+      background: linear-gradient(135deg, var(--unss-red) 0%, #c81d2b 100%);
       color: #fff; border: none; border-radius: 999px; padding: 13px 22px;
-      font-size: 0.92rem; font-weight: 700; box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.5);
+      font-size: 0.92rem; font-weight: 700; box-shadow: 0 10px 25px -5px rgba(230, 57, 70, 0.5);
       cursor: pointer; display: flex; align-items: center; gap: 10px;
     }
 
@@ -453,8 +573,22 @@
   <header class="app-header">
     <div class="header-container">
       <div class="brand">
-        <div class="brand-icon">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        <div class="brand-icon" aria-label="Logo UNSS 60">
+          <svg width="68" height="36" viewBox="0 0 210 112" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- U -->
+            <path d="M12 16 V46 C12 58 20 66 32 66 C44 66 52 58 52 46 V16" stroke="#1b3894" stroke-width="14" stroke-linecap="round"/>
+            <!-- N -->
+            <path d="M72 64 V20 L106 62 V18" stroke="#1b3894" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Premier S stylisé (flamme rouge + flamme bleue) -->
+            <path d="M148 18 C134 10 118 18 118 33 C118 45 128 53 137 61 C141 48 133 38 131 30 C130 23 139 19 148 18 Z" fill="#d9232a"/>
+            <circle cx="131" cy="29" r="6.5" fill="#d9232a"/>
+            <path d="M115 62 C128 73 147 68 150 53 C152 42 144 33 136 25 C132 37 139 46 140 53 C140 60 128 62 115 62 Z" fill="#1b3894"/>
+            <circle cx="138" cy="52" r="6" fill="#1b3894"/>
+            <!-- Second S -->
+            <path d="M192 22 C185 16 170 16 166 25 C162 34 172 38 182 41 C193 45 198 53 192 61 C186 68 170 68 162 61" stroke="#1b3894" stroke-width="13" stroke-linecap="round"/>
+            <!-- 60 -->
+            <text x="122" y="106" fill="#1b3894" font-family="'Plus Jakarta Sans', 'Inter', Arial, sans-serif" font-weight="800" font-size="38" letter-spacing="-1">60</text>
+          </svg>
         </div>
         <div>
           <div class="brand-title" id="header-org-name">UNSS60 - Parc Matériel</div>
