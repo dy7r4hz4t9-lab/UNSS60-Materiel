@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#102542" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="UNSS60 Matériel" />
+  <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22UNSS60%20-%20Parc%20Mat%C3%A9riel%22%2C%22short_name%22%3A%22UNSS60%22%2C%22start_url%22%3A%22https%3A%2F%2Fdy7r4hz4t9-lab.github.io%2FUNSS60-Materiel%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23f4f7fb%22%2C%22theme_color%22%3A%22%23102542%22%7D" />
   <title>UNSS60 - Parc Matériel — Inventaire & Réservations</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -95,114 +100,6 @@
     }
     h1, h2, h3, h4, .brand-title { font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.02em; }
 
-    /* HEADER INSTITUTIONNEL UNSS */
-    header.app-header {
-      background: var(--bg-header);
-      border-bottom: 3px solid var(--unss-red);
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      box-shadow: 0 4px 14px rgba(16, 37, 66, 0.18);
-    }
-    .header-container {
-      max-width: 1320px;
-      margin: 0 auto;
-      padding: 12px 24px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-    }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-icon {
-      width: 42px; height: 42px; border-radius: var(--radius-md);
-      background: linear-gradient(135deg, var(--unss-red) 0%, #c81d2b 100%);
-      color: #fff; display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 4px 12px rgba(230, 57, 70, 0.35);
-      font-weight: 800;
-    }
-    .brand-title { font-weight: 800; font-size: 1.18rem; color: #ffffff; line-height: 1.1; }
-    .brand-subtitle { font-size: 0.74rem; font-weight: 600; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.04em; }
-    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-
-    nav.main-nav {
-      display: flex; gap: 4px; background: rgba(255, 255, 255, 0.09);
-      padding: 4px; border-radius: var(--radius-md); border: 1px solid rgba(255, 255, 255, 0.14);
-    }
-    .nav-btn {
-      border: none; background: transparent; padding: 8px 14px;
-      border-radius: var(--radius-sm); font-size: 0.88rem; font-weight: 600;
-      color: #cbd5e1; cursor: pointer; transition: all var(--transition);
-      display: flex; align-items: center; gap: 6px;
-    }
-    .nav-btn:hover { color: #ffffff; background: rgba(255, 255, 255, 0.08); }
-    .nav-btn.active { background: var(--unss-red); color: #ffffff; box-shadow: var(--shadow-sm); }
-    .nav-badge {
-      background: #ffffff; color: var(--unss-red);
-      font-size: 0.72rem; padding: 1px 6px; border-radius: 999px; font-weight: 800;
-    }
-    .cart-pill-badge {
-      background: rgba(255, 255, 255, 0.24); color: #fff;
-      font-size: 0.75rem; padding: 1px 7px; border-radius: 999px; font-weight: 800;
-    }
-    header.app-header .btn-secondary {
-      background: rgba(255, 255, 255, 0.1);
-      color: #ffffff;
-      border-color: rgba(255, 255, 255, 0.22);
-    }
-    header.app-header .btn-secondary:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.2);
-    }
-    header.app-header .btn-primary {
-      background: var(--unss-red);
-      border-color: var(--unss-red);
-    }
-    header.app-header .btn-primary:hover:not(:disabled) {
-      background: var(--unss-red-hover);
-    }
-
-    [data-theme="dark"] {
-      --primary: #6366f1;
-      --primary-hover: #818cf8;
-      --primary-light: rgba(99, 102, 241, 0.16);
-      --primary-border: rgba(99, 102, 241, 0.35);
-      --secondary: #94a3b8;
-      --bg-body: #0b1120;
-      --bg-card: #111827;
-      --bg-subtle: #1e293b;
-      --bg-header: rgba(17, 24, 39, 0.9);
-      --text-main: #f8fafc;
-      --text-secondary: #e2e8f0;
-      --text-muted: #94a3b8;
-      --border: #1e293b;
-      --border-strong: #334155;
-      --success: #34d399;
-      --success-bg: rgba(16, 185, 129, 0.15);
-      --success-border: rgba(16, 185, 129, 0.35);
-      --warning: #fbbf24;
-      --warning-bg: rgba(245, 158, 11, 0.15);
-      --warning-border: rgba(245, 158, 11, 0.35);
-      --danger: #f87171;
-      --danger-bg: rgba(239, 68, 68, 0.15);
-      --danger-border: rgba(239, 68, 68, 0.35);
-      --info: #38bdf8;
-      --info-bg: rgba(14, 165, 233, 0.15);
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: var(--bg-body);
-      color: var(--text-main);
-      line-height: 1.5;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      -webkit-font-smoothing: antialiased;
-    }
-    h1, h2, h3, h4, .brand-title { font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.02em; }
-
     /* HEADER */
     header.app-header {
       background: #ffffff;
@@ -229,13 +126,14 @@
     }
     .brand { display: flex; align-items: center; gap: 12px; }
     .brand-icon {
-      width: 40px; height: 40px; border-radius: var(--radius-md);
+      width: 74px; height: 40px; border-radius: var(--radius-md);
       background: #ffffff;
       color: var(--primary); display: flex; align-items: center; justify-content: center;
       border: 1px solid var(--border);
       box-shadow: var(--shadow-sm);
     }
     .brand-title { font-weight: 800; font-size: 1.15rem; color: var(--text-main); line-height: 1.1; }
+    .brand-subtitle { font-size: 0.74rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
     .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
     nav.main-nav {
@@ -1474,6 +1372,7 @@
     // =========================================================================
     const SUPABASE_URL = 'https://nqukbfkjhmhvkacjprvg.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_ZTnmk52FU_DP5dQZVNZ7Gg_Avi_SyRb';
+    const CANONICAL_APP_URL = 'https://dy7r4hz4t9-lab.github.io/UNSS60-Materiel/';
     const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const STORAGE_KEY_CART = 'unss60_local_cart_v3';
@@ -2134,7 +2033,7 @@
         showToast('Erreur Supabase lors de l\'envoi : ' + err.message, 'error');
       } finally {
         btn.disabled = false;
-        btn.textContent = '✉️ Envoyer un code de vérification sur mon e-mail';
+        btn.textContent = 'Envoyer la demande';
       }
     });
 
@@ -2461,7 +2360,9 @@
       btn.disabled = true;
       btn.textContent = 'Envoi en cours...';
       try {
-        const redirectUrl = window.location.origin + window.location.pathname;
+        const redirectUrl = window.location.hostname.includes('github.io')
+          ? CANONICAL_APP_URL
+          : (window.location.origin + window.location.pathname);
         const { error } = await sbClient.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl });
         if (error) throw error;
         showToast('E-mail de réinitialisation envoyé ! Cliquez sur le lien reçu pour choisir un nouveau mot de passe.', 'success', 6000);
@@ -2515,36 +2416,44 @@
       document.getElementById('admin-2fa-email-send-wrap').style.display = e.target.value === 'email' ? 'block' : 'none';
     });
 
-    // Envoi du code OTP / lien par e-mail
+    // Envoi du code OTP / lien par e-mail (compatible navigateur et PWA macOS/iOS)
     document.getElementById('btn-send-2fa-email').addEventListener('click', async () => {
-      if (!pending2FAUserEmail) return;
+      const targetEmail = (pending2FAUserEmail || document.getElementById('admin-login-email').value || '').trim();
+      if (!targetEmail) {
+        showToast('Adresse e-mail administrateur introuvable. Recommencez la connexion.', 'error');
+        return;
+      }
       const btn = document.getElementById('btn-send-2fa-email');
       btn.disabled = true;
       btn.textContent = 'Envoi en cours...';
       try {
         isAwaitingEmailOtp = true;
-        const isWebUrl = window.location.protocol.startsWith('http');
         const options = { shouldCreateUser: false };
-        if (isWebUrl) options.emailRedirectTo = window.location.origin + window.location.pathname;
+        if (window.location.hostname.includes('github.io')) {
+          options.emailRedirectTo = CANONICAL_APP_URL;
+        } else if (window.location.protocol.startsWith('http')) {
+          options.emailRedirectTo = window.location.origin + window.location.pathname;
+        }
 
         const { error } = await sbClient.auth.signInWithOtp({
-          email: pending2FAUserEmail,
+          email: targetEmail,
           options
         });
         if (error) throw error;
         document.getElementById('admin-2fa-ratelimit-box').style.display = 'none';
-        showToast(`E-mail envoyé à ${pending2FAUserEmail}.`, 'success', 5500);
+        showToast(`Code envoyé à ${targetEmail}. Vérifiez votre boîte mail (et les indésirables).`, 'success', 5500);
       } catch (err) {
         isAwaitingEmailOtp = false;
-        if ((err.message || '').toLowerCase().includes('rate limit')) {
+        const errMsg = (err && err.message) ? err.message : String(err);
+        if (errMsg.toLowerCase().includes('rate limit')) {
           document.getElementById('admin-2fa-ratelimit-box').style.display = 'block';
-          showToast('Limite horaire d\'e-mails Supabase atteinte. Utilisez 2FAS ou le lien déjà reçu.', 'warning', 6000);
+          showToast('Limite horaire d\'e-mails Supabase atteinte. Utilisez 2FAS ou le bouton ci-dessous.', 'warning', 6000);
         } else {
-          showToast('Erreur envoi code e-mail : ' + err.message, 'error');
+          showToast('Erreur envoi code e-mail : ' + errMsg, 'error', 6500);
         }
       } finally {
         btn.disabled = false;
-        btn.textContent = '✉️ Envoyer un code à 6 chiffres sur mon e-mail';
+        btn.textContent = '✉️ Envoyer un code de vérification sur mon e-mail';
       }
     });
 
